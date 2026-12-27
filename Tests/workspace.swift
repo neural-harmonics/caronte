@@ -1,5 +1,6 @@
-import NHTerminalUI
+import Carbon
 import NHDrawer
+import NHTerminalUI
 import NHUI
 import SwiftTerm
 import SwiftUI
@@ -14,6 +15,20 @@ import TerminalKit
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
+    let primary = DrawerShortcut {}
+    let competing = DrawerShortcut {}
+    precondition(primary.current == nil && competing.current == nil)
+    let binding = NHShortcutBinding(
+        keyCode: UInt16(kVK_F12), modifiers: UInt32(cmdKey | controlKey | optionKey | shiftKey))!
+    primary.assign(binding)
+    precondition(primary.current == binding)
+    competing.assign(binding)
+    precondition(competing.current == nil && !competing.problem.isEmpty && primary.current == binding)
+    primary.assign(nil)
+    competing.assign(binding)
+    precondition(competing.current == binding && competing.problem.isEmpty)
+    competing.assign(nil)
+    print("PASS unassigned shortcut, registration conflict and recovery")
     let broken = URL(fileURLWithPath: home).appendingPathComponent("broken.json")
     let damaged = Data("invalid".utf8)
     try damaged.write(to: broken)
@@ -66,7 +81,7 @@ import TerminalKit
     precondition(workspace.saved.owner(of: first)?.state(first).zoom == 1)
     precondition(workspace.saved.owner(of: separate.id)?.state(separate.id).zoom == 0)
     workspace.updatePane(first) { $0.zoom = 0 }
-    workspace.execute(.close(separate.id))
+    workspace.execute(workspace.confirmation(.close, for: separate.id)!)
     wait("independent shell exit") { separate.terminalRecord == nil }
     workspace.terminalWindow?.performClose(nil)
     try workspace.delete(separate)
@@ -99,12 +114,11 @@ import TerminalKit
     a.finder.update("αβγ-123")
     precondition(!a.finder.missing)
     a.finder.close()
-    workspace.split(beside: first, right: true)
+    workspace.split(beside: first, right: true, profile: workspace.saved.profiles[1].id)
     let second = workspace.saved.layout.focus
     let b = workspace.active!
     wait("split") { b.hasControl && b.promptReady && a.view?.window === window }
-    workspace.saved.layout.set(
-        TerminalPaneState(terminal: second, profile: workspace.saved.profiles[1].id), for: second)
+    precondition(workspace.saved.layout.state(second).profile == workspace.saved.profiles[1].id)
     wait("profile") { (b.view as? ShellView)?.paneStyle?.profile.name == "Monitoring" }
     precondition(Workspace().saved.layout == workspace.saved.layout)
     print("PASS provider-free shell, Unicode, search, split and saved pane profile")
@@ -118,10 +132,31 @@ import TerminalKit
         guard let proposal = agent.proposal, proposal.operation.value == "echo isolated" else {
             fatalError(agent.status)
         }
+        agent.request = "Keep my draft while docking."
+        workspace.detach(providers)
+        wait("pending approval in detached window") {
+            workspace.detached && a.view?.window === workspace.terminalWindow
+                && b.view?.window === workspace.terminalWindow
+        }
+        precondition(a.agent === agent && agent.proposal?.id == proposal.id)
+        workspace.terminalWindow?.performClose(nil)
+        try workspace.open(.init("terminal", first))
+        wait("pending approval after docking") { a.view?.window === window && b.view?.window === window }
+        precondition(agent.request == "Keep my draft while docking." && agent.proposal?.id == proposal.id)
+        precondition(workspace.saved.shells[first]?.terminalRecord?.secret == firstSecret)
+        print("PASS", name, "approval identity, draft and running split survive detach and dock")
         workspace.saved.layout.focus = second
         b.agent.decide(proposal.id, .session)
         precondition(agent.proposal?.id == proposal.id && b.agent.permissions.isEmpty)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        let receipt = a.receipt
         agent.decide(proposal.id, .session)
+        wait("next decision after docking") { agent.proposal != nil || !agent.running }
+        if let revised = agent.proposal, revised.permission == .execute {
+            precondition(revised.id != proposal.id && revised.operation.value == proposal.operation.value)
+            precondition(a.receipt == receipt && !agent.permissions.contains(.execute))
+            agent.decide(revised.id, .once)
+        }
         wait("read approval") { agent.proposal?.permission == .history }
         agent.decide(agent.proposal!.id, .once)
         wait("MCP result") { !agent.running }
@@ -159,12 +194,19 @@ import TerminalKit
         print("PASS live", cli, "received only the approved synthetic result")
     }
     a.showAgent = false
+    let outdated = workspace.confirmation(.close, for: first)!
     workspace.replace(first)
     wait("reattach") { workspace.runtimes[first]!.link.hasControl }
     precondition(workspace.saved.shells[first]!.terminalRecord?.secret == firstSecret)
+    precondition(workspace.currentLink(for: outdated) == nil)
+    workspace.execute(outdated)
+    wait("stale confirmation refused") { workspace.issue?.contains("shell changed") == true }
+    workspace.issue = nil
+    precondition(workspace.saved.shells[first]?.terminalRecord?.secret == firstSecret)
+    print("PASS a stale confirmation cannot end a remounted shell")
     for id in [second, first] {
         let shell = workspace.saved.shells[id]!
-        workspace.execute(.close(id))
+        workspace.execute(workspace.confirmation(.close, for: id)!)
         wait("stop") { shell.terminalRecord == nil }
     }
     window.close()
@@ -179,9 +221,7 @@ import TerminalKit
     let first = legacy.layout.focus
     let second = Shell(
         name: "Server",
-        remote: RemoteHost(
-            id: "osa1-" + String(repeating: "a", count: 32),
-            destination: "fixture", account: "sample", platform: "macOS", version: "1.8.0", providers: []),
+        remote: try SSHHost("fixture"),
         folder: "/srv", executable: "", bookmark: Data([0, 1, 2]))
     legacy.shells[second.id] = second
     legacy.layout.tree = .split(UUID(), true, 0.37, .pane(first), .pane(second.id))
@@ -233,6 +273,13 @@ import TerminalKit
         preconditionFailure("Stale library write succeeded")
     } catch { precondition(firstLoad.saved.layouts.count == 1) }
     let host = second.remote!
+    precondition(second.remoteHost == nil && second.directSSH?.destination == "fixture")
+    let originalHost = RemoteHost(
+        id: "osa1-" + String(repeating: "a", count: 32), destination: "old",
+        account: "sample", platform: "macOS", version: "1.8.0", providers: [])
+    let decoded = try JSONDecoder().decode(SSHHost.self, from: JSONEncoder().encode(originalHost))
+    precondition(decoded.id == originalHost.id && decoded.destination == originalHost.destination)
+    print("PASS legacy host identity maps to direct SSH only")
     try again.forget(host)
     precondition(
         again.saved.availableHosts.isEmpty && again.saved.shells[second.id]?.unavailableHost == host.destination)
@@ -275,6 +322,10 @@ import TerminalKit
         window.displayIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(1.2))
         content.displayIfNeeded()
+        guard let image = content.bitmapImageRepForCachingDisplay(in: content.bounds) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        content.cacheDisplay(in: content.bounds, to: image)
         if name.hasPrefix("setup-") {
             func sample(_ view: NSView) -> TerminalView? {
                 if let terminal = view as? TerminalView { return terminal }
@@ -283,13 +334,27 @@ import TerminalKit
             guard let terminal = sample(content) else { throw CocoaError(.fileReadUnknown) }
             let transcript = String(decoding: terminal.getTerminal().getBufferAsData(), as: UTF8.self)
             precondition(transcript.contains("swift build"), "Missing sample transcript")
-            terminal.needsDisplay = true
-            terminal.displayIfNeeded()
+            // SwiftTerm's transparent backing layer needs its own drawing pass.
+            let rect = terminal.convert(terminal.bounds, to: content)
+            let context = NSGraphicsContext(bitmapImageRep: image)!
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            context.cgContext.saveGState()
+            context.cgContext.translateBy(
+                x: rect.minX, y: content.isFlipped ? content.bounds.height - rect.maxY : rect.minY)
+            context.cgContext.clip(to: terminal.visibleRect)
+            terminal.nativeBackgroundColor.setFill()
+            terminal.bounds.fill()
+            context.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
+            terminal.draw(terminal.bounds)
+            context.cgContext.endTransparencyLayer()
+            for child in terminal.subviews where !child.isHidden && child.frame == terminal.caretFrame {
+                context.cgContext.translateBy(x: child.frame.minX, y: child.frame.minY)
+                child.layer?.draw(in: context.cgContext)
+            }
+            context.cgContext.restoreGState()
+            NSGraphicsContext.restoreGraphicsState()
         }
-        guard let image = content.bitmapImageRepForCachingDisplay(in: content.bounds) else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-        content.cacheDisplay(in: content.bounds, to: image)
         guard let data = image.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
         try data.write(to: directory.appendingPathComponent(name + ".png"))
         window.orderOut(nil)

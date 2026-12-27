@@ -9,6 +9,7 @@ struct Drawer: View {
     @ObservedObject var service: NHDrawerService
     @EnvironmentObject var providers: Providers
     @Environment(\.openSettings) private var settings
+    @AppStorage("drawerDisplay") private var display = ""
     @AppStorage("drawerPresentation") private var presentation = NHDrawerPresentation.center
     private var rows = NHDrawerRows()
     @AppStorage("drawerAboveApps") private var pinned = false
@@ -80,13 +81,42 @@ struct Drawer: View {
         }
     }
 
+    private func snapshot(_ tree: TerminalTree) -> AnyView {
+        switch tree {
+        case .pane(let id):
+            guard let record = workspace.saved.shells[id]?.terminalRecord else {
+                return AnyView(Color.secondary.opacity(0.15).overlay(Image(systemName: "terminal")))
+            }
+            return AnyView(LivePanePreview(record: record, style: workspace.saved.style(id)))
+        case .split(_, let vertical, let ratio, let first, let second):
+            return AnyView(
+                GeometryReader { geometry in
+                    if vertical {
+                        HStack(spacing: 1) {
+                            snapshot(first).frame(width: max(0, geometry.size.width - 1) * ratio)
+                            snapshot(second)
+                        }
+                    } else {
+                        VStack(spacing: 1) {
+                            snapshot(first).frame(height: max(0, geometry.size.height - 1) * ratio)
+                            snapshot(second)
+                        }
+                    }
+                })
+        }
+    }
+
     private func row(_ resource: NHDrawerResourceID) -> some View {
         let shell = resource.kind == "terminal" ? workspace.saved.shells[resource.id] : nil
         let layout = workspace.saved.layouts.first { $0.id == resource.id }
-        let preview = shell?.terminalRecord.map { record in
-            AnyView(LivePanePreview(record: record, style: workspace.saved.style(resource.id)).allowsHitTesting(false))
+        let tree = shell.map { TerminalTree.pane($0.id) } ?? layout?.tree
+        let preview = tree.flatMap { tree -> AnyView? in
+            guard tree.terminals.contains(where: { workspace.saved.shells[$0]?.terminalRecord != nil }) else {
+                return nil
+            }
+            return AnyView(NHHoverPreview { snapshot(tree) })
         }
-        return NHDrawerItemRow(minimumLeading: 360, preview: rows.previews ? preview : nil) {
+        return NHDrawerItemRow(minimumLeading: 360, preview: preview) {
             Button {
                 open(resource)
             } label: {
@@ -186,14 +216,15 @@ struct Drawer: View {
                 NHToolbarButton(title: "Settings", symbol: "gear") { settings() }
                 NHToolbarButton(title: "Hide Drawer", symbol: "xmark") { workspace.controller.hide() }
             }.padding(.horizontal, 12).modifier(NHBarHeight()).background(
-                NHWindowDragRegion { workspace.controller.position(presentation) })
+                NHWindowDragRegion { workspace.controller.position(presentation, expanded: showingPane) })
             NHDrawerView(service: service) {
-                if showingPane { WorkspaceView(workspace: workspace) } else { shelf }
+                if showingPane { WorkspaceView(workspace: workspace).id(workspace.drawerMount) } else { shelf }
             }
         }.frame(minWidth: 620, minHeight: 420)
             .background(NHMaterialSurface(shape: Rectangle()))
             .background(DrawerAnchor(controller: workspace.controller, pinned: pinned))
-            .onChange(of: presentation) { _, value in workspace.controller.position(value) }
+            .onChange(of: presentation) { _, value in workspace.controller.position(value, expanded: showingPane) }
+            .onChange(of: display) { workspace.controller.position(presentation, expanded: showingPane) }
             .onChange(of: service.state.selection) { _, tab in
                 if case .resource(let id) = tab {
                     open(id)

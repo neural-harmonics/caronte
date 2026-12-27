@@ -24,10 +24,9 @@ struct TerminalEditor: View {
         _original = State(initialValue: workspace.saved.shells[initial.id])
     }
 
-    private var hosts: [RemoteHost] { workspace.saved.availableHosts }
+    private var hosts: [SSHHost] { workspace.saved.availableHosts }
 
     private var browser: any NHFolderBrowser {
-        if let remote = draft.remote { return NHSSHFolderBrowser(host: remote) }
         return NHLocalFolderBrowser()
     }
 
@@ -52,7 +51,7 @@ struct TerminalEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             NHTerminalSessionFields(
                 name: Binding(get: { draft.name ?? "" }, set: { draft.name = $0 }),
-                prompt: draft.title, hosts: hosts,
+                prompt: draft.title, hosts: hosts.map { NHSessionHost(id: $0.id, destination: $0.destination) },
                 hostID: Binding(get: { draft.remote?.id }, set: { id in draft.remote = hosts.first { $0.id == id } }),
                 folder: $draft.folder, shell: $draft.executable, startupCommand: $draft.startupCommand,
                 creating: original == nil, nameFocused: $nameFocused
@@ -84,7 +83,12 @@ struct TerminalEditor: View {
                 }.labelsHidden()
             }
             Divider()
-            NHTerminalIntegrationFields(tracking: $draft.integration, notifications: $draft.notifications)
+            if draft.remote == nil {
+                NHTerminalIntegrationFields(tracking: $draft.integration, notifications: $draft.notifications)
+            } else {
+                Text("Direct SSH uses your Mac’s OpenSSH configuration. Local command tracking is unavailable.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -140,7 +144,12 @@ struct TerminalEditor: View {
                 let name = draft.name?.trimmingCharacters(in: .whitespacesAndNewlines)
                 draft.name = name?.isEmpty == true ? nil : name
                 draft.startupCommand = try NHTerminalValidation.startup(draft.startupCommand)
-                if draft.folder != original?.folder {
+                if let ssh = draft.directSSH {
+                    _ = try ssh.arguments(command: draft.startupCommand)
+                    draft.bookmark = nil
+                    draft.integration = false
+                    draft.notifications = false
+                } else if draft.folder != original?.folder {
                     draft.folder = try await browser.validate(draft.folder)
                     draft.bookmark = draft.remote == nil ? try URL(fileURLWithPath: draft.folder).bookmarkData() : nil
                 }
@@ -152,8 +161,9 @@ struct TerminalEditor: View {
                 }
                 if original == nil,
                     let match = workspace.saved.shells.values.first(where: {
-                        $0.folder == draft.folder && $0.remote?.id == draft.remote?.id
-                            && $0.executable == draft.executable
+                        $0.id != draft.id && $0.unavailableHost == nil && $0.folder == draft.folder
+                            && $0.remote?.id == draft.remote?.id && $0.executable == draft.executable
+                            && $0.startupCommand == draft.startupCommand
                     })
                 {
                     duplicate = match
@@ -167,7 +177,12 @@ struct TerminalEditor: View {
     private func finish(_ shell: Shell, existing: Bool) {
         do {
             let resource = NHDrawerResourceID("terminal", shell.id)
-            if existing { try workspace.open(resource) } else { try workspace.saveShell(shell, original: original) }
+            if existing {
+                guard workspace.saved.shells[shell.id] == shell else { throw NHDrawerError.stale }
+                try workspace.open(resource)
+            } else {
+                try workspace.saveShell(shell, original: original)
+            }
             if original == nil, let drawer = workspace.drawer, drawer.state.selectedTab.isGroup {
                 try drawer.linkResource(resource, to: drawer.state.selection)
             }

@@ -5,6 +5,20 @@ import SwiftUI
 import TerminalKit
 import UserNotifications
 
+/// Decodes just the identity and destination of a previous helper-backed host.
+/// Legacy credentials and installation metadata are never used by Caronte.
+struct SSHHost: Identifiable, Codable, Equatable {
+    let id: String
+    let destination: String
+    var valid: Bool { !id.isEmpty && DirectSSH(destination: destination).validDestination }
+
+    init(_ name: String) throws {
+        id = UUID().uuidString
+        destination = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard valid else { throw RemoteFailure("Enter an SSH alias or user@hostname.") }
+    }
+}
+
 struct Shell: Codable, Identifiable, Equatable, NHTerminalOverrides {
     var color: NHResourceColor?
     var customColor: String?
@@ -18,7 +32,7 @@ struct Shell: Codable, Identifiable, Equatable, NHTerminalOverrides {
     var name: String?
     var defaultProfile: UUID?
     var id = UUID()
-    var remote: RemoteHost?
+    var remote: SSHHost?
     var unavailableHost: String?
     var folder = NSHomeDirectory()
     var executable = getpwuid(getuid()).map { String(cString: $0.pointee.pw_shell) } ?? "/bin/zsh"
@@ -34,7 +48,10 @@ extension Shell: ShellConfiguration {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Neural Harmonics/SwiftTerm/Sessions")
     }
-    var remoteHost: RemoteHost? { remote }
+    var remoteHost: RemoteHost? { nil }
+    var directSSH: DirectSSH? {
+        remote.map { DirectSSH(destination: $0.destination, directory: folder, shell: executable) }
+    }
     func didObserve(_ id: UUID, _ activity: ShellActivity) {
         guard !NSApp.isActive, notifications == true, let command = activity.id, let exit = activity.code,
             (activity.elapsed ?? 0) > 10, Bundle.main.bundleIdentifier == "org.neuralharmonics.SwiftTerm"
@@ -48,9 +65,9 @@ extension Shell: ShellConfiguration {
 
     func validateDirectory() async throws -> String {
         guard unavailableHost == nil else { throw RemoteFailure("Reconnect this SSH host in Settings.") }
-        if let remote {
-            _ = try await Task.detached { try RemoteHelperManager(destination: remote.destination).connect(remote) }
-                .value
+        if let directSSH {
+            _ = try directSSH.arguments(command: startupCommand)
+            return NSHomeDirectory()
         } else {
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory), isDirectory.boolValue
@@ -63,8 +80,8 @@ extension Shell: ShellConfiguration {
 }
 
 struct SavedWorkspace: Codable {
-    var hosts: [RemoteHost]?
-    var availableHosts: [RemoteHost] {
+    var hosts: [SSHHost]?
+    var availableHosts: [SSHHost] {
         var seen = Set<String>()
         return ((hosts ?? []) + shells.values.compactMap(\.remote))
             .filter { seen.insert($0.id).inserted }.sorted { $0.destination < $1.destination }
@@ -157,7 +174,11 @@ struct SavedWorkspace: Codable {
         }
     }
     private(set) var drawer: NHDrawerService?
+    @Published var profileToEdit: UUID?
     @Published var editor: Shell?
+    // A rapid detach/dock can be coalesced into one SwiftUI update. Recreate the
+    // drawer mount when its NSView was moved, retaining each pane's emulator.
+    @Published var drawerMount = UUID()
     @Published var windows: [UUID: NSWindow] = [:]
     var detached: Bool { terminalWindow != nil }
     var terminalWindow: NSWindow? { windows[saved.layout.id] }
@@ -181,25 +202,35 @@ struct SavedWorkspace: Codable {
     lazy var shortcut = DrawerShortcut { [weak self] in self?.controller.toggle() }
     @Published var issue: String?
     @Published var showingSSH = false
-    private var pendingSession: (id: UUID, lease: UUID, record: TerminalRecord?)?
-    @Published var confirm: Confirmation? {
-        didSet {
-            if let confirm, let runtime = runtimes[confirm.id] {
-                pendingSession = (confirm.id, runtime.link.lease, saved.shells[confirm.id]?.terminalRecord)
-            }
-        }
-    }
+    @Published var confirm: Confirmation?
     @Published private(set) var runtimes: [UUID: PaneRuntime] = [:]
     private var store: LibraryStore
     private(set) var loadFailed = false
-    enum Confirmation: Identifiable {
-        case close(UUID)
-        case restart(UUID)
-        var id: UUID {
-            switch self {
-            case .close(let id), .restart(let id): return id
-            }
-        }
+    /// Capture the exact process and controller before presenting an alert.
+    struct Confirmation: Identifiable {
+        enum Action { case close, restart }
+        let id = UUID()
+        let action: Action
+        let shell: Shell
+        let lease: UUID
+        let record: TerminalRecord?
+    }
+
+    func confirmation(_ action: Confirmation.Action, for id: UUID) -> Confirmation? {
+        guard let shell = saved.shells[id], let runtime = runtimes[id] else { return nil }
+        return Confirmation(action: action, shell: shell, lease: runtime.link.lease, record: shell.terminalRecord)
+    }
+
+    func request(_ action: Confirmation.Action, for id: UUID) {
+        confirm = confirmation(action, for: id)
+    }
+
+    func currentLink(for request: Confirmation) -> ShellConnection? {
+        let shell = request.shell
+        guard saved.shells[shell.id] == shell, let link = runtimes[shell.id]?.link,
+            link.lease == request.lease, shell.terminalRecord == request.record
+        else { return nil }
+        return link
     }
 
     convenience init(createInitialShell: Bool = false) {
@@ -261,7 +292,12 @@ struct SavedWorkspace: Codable {
         drawer?.open(resource)
     }
 
-    func remember(_ host: RemoteHost) throws {
+    func host(named name: String) throws -> SSHHost {
+        let candidate = try SSHHost(name)
+        return saved.availableHosts.first { $0.destination == candidate.destination } ?? candidate
+    }
+
+    func remember(_ host: SSHHost) throws {
         var next = saved
         next.hosts = next.availableHosts.filter { $0.destination != host.destination } + [host]
         for (id, shell) in saved.shells where shell.unavailableHost == host.destination || shell.remote?.id == host.id {
@@ -271,7 +307,7 @@ struct SavedWorkspace: Codable {
         try publish(next)
     }
 
-    func forget(_ host: RemoteHost) throws {
+    func forget(_ host: SSHHost) throws {
         guard saved.availableHosts.contains(host) else { throw NHDrawerError.stale }
         var next = saved
         next.hosts = next.availableHosts.filter { $0.id != host.id }
@@ -303,7 +339,12 @@ struct SavedWorkspace: Codable {
     }
 
     func saveShell(_ shell: Shell, original: Shell?) throws {
-        if saved.shells[shell.id] == shell { return }
+        if saved.shells[shell.id] == shell {
+            // Retrying a group link after the library save must reuse its original shell.
+            try drawer?.reload()
+            try drawer?.reconcile(resources)
+            return
+        }
         guard saved.shells[shell.id] == original else { throw NHDrawerError.stale }
         var next = saved
         if original == nil {
@@ -354,29 +395,25 @@ struct SavedWorkspace: Codable {
         runtimes[id] = runtime
     }
 
-    func execute(_ action: Confirmation) {
-        guard let shell = saved.shells[action.id], let link = runtimes[action.id]?.link else { return }
-        if let pendingSession {
-            self.pendingSession = nil
-            guard pendingSession.id == shell.id, pendingSession.lease == link.lease,
-                pendingSession.record == shell.terminalRecord
-            else {
+    func execute(_ request: Confirmation) {
+        Task {
+            guard let link = currentLink(for: request) else {
                 issue = "The shell changed. Review the pane and retry."
                 return
             }
-        }
-        Task {
-            guard runtimes[action.id]?.link === link, saved.shells[action.id] == shell else { return }
-            switch action {
-            case .restart: await link.restart(shell)
+            let shell = request.shell
+            switch request.action {
+            case .restart:
+                await link.restart(shell)
             case .close:
-                if shell.terminalRecord != nil {
+                if request.record != nil {
                     guard link.hasControl else {
                         issue = "Reconnect the pane before stopping its shell."
                         return
                     }
                     guard await link.stop(shell) else { return }
                 }
+                guard runtimes[shell.id]?.link === link, shell.terminalRecord == nil else { return }
                 remove(shell.id)
             }
         }
@@ -389,13 +426,13 @@ struct SavedWorkspace: Codable {
         runtimes[id]?.link.status = "Finished"
     }
 
-    func split(beside id: UUID, right: Bool, shell configured: Shell? = nil) {
+    func split(beside id: UUID, right: Bool, shell configured: Shell? = nil, profile: UUID? = nil) {
         guard !loadFailed, let owner = saved.owner(of: id), saved.shells[id] != nil,
             var shell = configured ?? saved.shells[id]
         else { return }
         if configured == nil {
             shell.id = UUID()
-            if let current = runtimes[id]?.link.activity.directory, current.hasPrefix("/") {
+            if shell.remote == nil, let current = runtimes[id]?.link.activity.directory, current.hasPrefix("/") {
                 shell.folder = current
                 shell.bookmark = nil
             }
@@ -404,7 +441,7 @@ struct SavedWorkspace: Codable {
         next.shells[shell.id] = shell
         next[layout: owner.id]?.insert(shell.id, beside: id, vertical: right)
         next[layout: owner.id]?.set(
-            TerminalPaneState(terminal: shell.id, profile: owner.state(id).profile), for: shell.id)
+            TerminalPaneState(terminal: shell.id, profile: profile ?? owner.state(id).profile), for: shell.id)
         saved = next
         if saved.shells[shell.id] != nil { runtimes[shell.id] = PaneRuntime() }
     }

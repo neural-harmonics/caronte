@@ -1,5 +1,6 @@
 import NHTerminalUI
 import NHUI
+import NHWindows
 import SwiftUI
 import TerminalKit
 
@@ -7,6 +8,7 @@ struct Preferences: View {
     @EnvironmentObject var workspace: Workspace
     @EnvironmentObject var providers: Providers
     @AppStorage("appearance") private var appearance = "System"
+    @AppStorage("drawerDisplay") private var display = ""
     @AppStorage("drawerPresentation") private var presentation = "Center"
     @AppStorage("terminalPreviews") private var previews = true
     @AppStorage("drawerRowHeight") private var rowHeight = 40.0
@@ -22,6 +24,15 @@ struct Preferences: View {
             Section("Drawer") {
                 Picker("Presentation", selection: $presentation) {
                     ForEach(["Center", "Compact", "Left Side", "Right Side"], id: \.self) { Text($0) }
+                }
+                Picker("Display", selection: $display) {
+                    Text("Current display").tag("")
+                    ForEach(NSScreen.screens, id: \.nhPlacementKey) { screen in
+                        Text(screen.localizedName).tag(screen.nhPlacementKey)
+                    }
+                    if !display.isEmpty && !NSScreen.screens.contains(where: { $0.nhPlacementKey == display }) {
+                        Text("Unavailable display").tag(display)
+                    }
                 }
                 Toggle("Live previews", isOn: $previews)
                 Slider(value: $rowHeight, in: 32...92, step: 4) { Text("Row height") }
@@ -98,6 +109,11 @@ struct Preferences: View {
             } message: {
                 Text($0.name)
             }
+            .onChange(of: workspace.profileToEdit, initial: true) { _, id in
+                guard let id, let index = workspace.saved.profiles.firstIndex(where: { $0.id == id }) else { return }
+                selected = index
+                workspace.profileToEdit = nil
+            }
             .task(id: providers.preferred) { await providers.refresh() }
     }
 
@@ -146,104 +162,95 @@ struct SSHSheet: View {
     @EnvironmentObject var workspace: Workspace
     @Environment(\.dismiss) private var dismiss
     @State private var destination = ""
-    @State private var folder = "/"
-    @State private var busy = false
+    @State private var folder = "~"
     @State private var error = ""
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Open SSH Shell", systemImage: "network").font(.title2)
-            Text(
-                "Use a trusted SSH alias or user@host with key authentication. Connecting installs or updates the remote helper under ~/.osx-assistant."
-            )
+            Text("Connect with your Mac’s OpenSSH configuration. Authenticate in the terminal.")
             Form {
-                TextField("Destination", text: $destination)
+                TextField("SSH alias or user@host", text: $destination)
                 TextField("Remote directory", text: $folder)
             }
             if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
-                if busy { ProgressView().controlSize(.small) }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Connect") {
-                    busy = true
-                    let name = destination
-                    Task {
-                        defer { busy = false }
-                        do {
-                            let host = try await Task.detached {
-                                try RemoteHelperManager(destination: name).connect(nil).host(name)
-                            }.value
-                            try workspace.saveShell(Shell(remote: host, folder: folder, executable: ""), original: nil)
-                            dismiss()
-                        } catch { self.error = error.localizedDescription }
-                    }
-                }.keyboardShortcut(.defaultAction).disabled(destination.isEmpty || !folder.hasPrefix("/"))
+                    do {
+                        let host = try workspace.host(named: destination)
+                        let shell = Shell(remote: host, folder: folder, executable: "", integration: false)
+                        _ = try shell.directSSH?.arguments(command: nil)
+                        try workspace.saveShell(shell, original: nil)
+                        dismiss()
+                    } catch { self.error = error.localizedDescription }
+                }.keyboardShortcut(.defaultAction).disabled(destination.isEmpty || folder.isEmpty)
             }
-        }.padding(24).frame(width: 440).disabled(busy).interactiveDismissDisabled(busy)
+        }.padding(24).frame(width: 440)
     }
 }
 
 private struct SSHHostSection: View {
     @ObservedObject var workspace: Workspace
     @State private var destination = ""
-    @State private var pending: RemoteHost?
+    @State private var pending: SSHHost?
     @State private var problem = ""
-    @State private var connecting = false
 
     var body: some View {
         Section("SSH Hosts") {
             ForEach(workspace.saved.availableHosts) { host in
                 LabeledContent(host.destination) {
-                    Button("Reconnect") { connect(host.destination, known: host) }
+                    Button("Open SSH Shell") { open(host) }
                     Button("Forget Host…") { pending = host }
                 }
             }
             ForEach(Set(workspace.saved.shells.values.compactMap(\.unavailableHost)).sorted(), id: \.self) { name in
                 LabeledContent(name + " · Unavailable") {
-                    Button("Reconnect") { connect(name, known: nil) }
+                    Button("Restore Host") { remember(name) }
                 }
             }
             HStack {
                 TextField("SSH alias or user@host", text: $destination)
-                Button("Add Host") { connect(destination, known: nil) }.disabled(destination.isEmpty)
+                Button("Add Host") { remember(destination) }.disabled(destination.isEmpty)
             }
-            Text("Connecting installs or updates the remote helper under ~/.osx-assistant.")
+            Text("Saving a destination is local. Open a shell to connect using SSH.")
                 .font(.caption).foregroundStyle(.secondary)
-            if connecting { ProgressView().controlSize(.small) }
             if !problem.isEmpty { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
-        }.disabled(connecting)
-            .alert(
-                "Forget Host?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                presenting: pending
-            ) { host in
-                Button("Forget Host", role: .destructive) {
-                    do {
-                        try workspace.forget(host)
-                        problem = ""
-                    } catch { problem = error.localizedDescription }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(
-                    "Caronte will forget " + $0.destination + ". The remote helper and existing shells remain in place."
-                )
+        }
+        .alert(
+            "Forget Host?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            presenting: pending
+        ) { host in
+            Button("Forget Host", role: .destructive) {
+                do {
+                    try workspace.forget(host)
+                    problem = ""
+                } catch { problem = error.localizedDescription }
             }
-    }
-
-    private func connect(_ name: String, known: RemoteHost?) {
-        connecting = true
-        Task {
-            defer { connecting = false }
-            do {
-                let host = try await Task.detached {
-                    try RemoteHelperManager(destination: name).connect(known).host(name)
-                }.value
-                try workspace.remember(host)
-                problem = ""
-                destination = ""
-            } catch { problem = error.localizedDescription }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "Caronte will forget " + $0.destination + ". Existing sessions remain running."
+            )
         }
     }
+
+    private func remember(_ name: String) {
+        do {
+            try workspace.remember(workspace.host(named: name))
+            problem = ""
+            destination = ""
+        } catch { problem = error.localizedDescription }
+    }
+
+    private func open(_ host: SSHHost) {
+        do {
+            try workspace.saveShell(Shell(remote: host, folder: "~", executable: "", integration: false), original: nil)
+            workspace.controller.show()
+        } catch { problem = error.localizedDescription }
+    }
+
 }
 
 private struct ThemeBrowser: View {

@@ -12,7 +12,7 @@ struct TerminalLibrary: Codable {
     let catalog: ThemeCatalog?
     let imported: [ShellPalette]
     let shelf: Bool
-    let hosts: [RemoteHost]?
+    let hosts: [SSHHost]?
 
     init(_ workspace: SavedWorkspace) {
         version = 1

@@ -6,6 +6,7 @@ options:
   deploymentTarget:
     macOS: "14.0"
 settings:
+  OTHER_SWIFT_FLAGS: "$(inherited) -DCARONTE_DIRECT_SSH_ONLY"
   SWIFT_VERSION: "5.0"
   CODE_SIGN_IDENTITY: "-"
 packages:
@@ -44,7 +45,7 @@ targets:
     postBuildScripts:
       - name: Embed terminal helpers
         basedOnDependencyAnalysis: false
-        script: sh ../terminal-kit/embed.sh
+        script: sh ../terminal-kit/embed.sh --local-only
 schemes:
   CaronteApp:
     build:

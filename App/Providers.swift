@@ -23,35 +23,23 @@ import TerminalKit
 struct AgentOptions: View {
     @EnvironmentObject var providers: Providers
     @ObservedObject var agent: TerminalAgent
-    @State private var models: [ModelOption] = []
-    @State private var message = ""
+    @State private var models: [ModelOption]?
+    @State private var message: String?
+    @State private var refresh = UUID()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            NHProviderPicker(agent: agent)
-            Picker("Model", selection: $agent.modelID) {
-                Text("Provider default").tag("")
-                if !agent.modelID.isEmpty && !models.contains(where: { $0.id == agent.modelID }) {
-                    Text(agent.modelID).tag(agent.modelID)
-                }
-                ForEach(models.filter { !$0.id.isEmpty }) { Text($0.name).tag($0.id) }
-            }.onChange(of: agent.modelID) { _, _ in agent.effort = nil }
-            let chosen = models.first { $0.id == agent.modelID } ?? models.first { $0.isDefault }
-            Picker("Effort", selection: $agent.effort) {
-                Text("Automatic").tag(nil as String?)
-                ForEach(chosen?.efforts ?? [], id: \.self) { Text($0.capitalized).tag(Optional($0)) }
-            }
-            if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
-            Text("Switching providers clears this conversation and its permissions.").font(.caption)
+        NHTerminalAgentOptions(
+            agent: agent, models: models, error: message, available: providers.paths[agent.provider] != nil
+        ) {
+            refresh = UUID()
         }
-        .padding().frame(width: 340)
-        .task(id: [agent.provider, providers.paths[agent.provider] ?? ""]) {
-            models = []
+        .task(id: [agent.provider, providers.paths[agent.provider] ?? "", refresh.uuidString]) {
+            models = nil
+            message = nil
             guard let path = providers.paths[agent.provider], let adapter = agent.registry.find(agent.provider) else {
                 message = "Choose the installed CLI in Settings."
                 return
             }
-            message = "Loading models…"
             let worker = Task.detached {
                 let child = Process()
                 child.executableURL = URL(fileURLWithPath: path)
@@ -69,7 +57,7 @@ struct AgentOptions: View {
                 }
                 try Task.checkCancellation()
                 models = result
-                message = ""
+                message = nil
             } catch {
                 if !Task.isCancelled { message = error.localizedDescription }
             }

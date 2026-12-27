@@ -63,25 +63,26 @@ struct Pane: View {
             Text(link.activity.directory ?? shell.folder).lineLimit(1).truncationMode(.head)
             Spacer(minLength: 2)
             if link.status != "Running" { Text(link.status).foregroundStyle(.secondary) }
+            NHPaneProfileMenu(
+                profiles: workspace.saved.profiles, current: style.profile,
+                explicit: workspace.saved.owner(of: id)?.state(id).profile,
+                select: { profile in workspace.updatePane(id) { $0.profile = profile } },
+                edit: {
+                    workspace.profileToEdit = style.profile.id
+                    openSettings()
+                },
+                manage: { openSettings() }
+            ).frame(maxWidth: 115)
             Menu {
-                ForEach(workspace.saved.profiles) { profile in
-                    Button {
-                        workspace.updatePane(id) { $0.profile = profile.id }
-                    } label: {
-                        if profile.id == style.profile.id {
-                            Label(profile.name, systemImage: "checkmark")
-                        } else {
-                            Text(profile.name)
+                ForEach([true, false], id: \.self) { right in
+                    NHPaneSplitMenu(
+                        right: right, profiles: workspace.saved.profiles,
+                        split: { profile in
+                            workspace.split(beside: id, right: right, profile: profile)
                         }
-                    }
+                    ) { EmptyView() }
                 }
-                Button("Use terminal default") { workspace.updatePane(id) { $0.profile = nil } }
                 Divider()
-                Button("Edit Profiles…") { openSettings() }
-            } label: {
-                Text(style.profile.name)
-            }.fixedSize()
-            Menu {
                 Button("Terminal Agent") { link.toggleAgent() }
                 Button("Explain Screen") { link.explain(nil) }
                 Button("Explain Last Command") { link.explain(link.recent.last) }.disabled(link.recent.isEmpty)
@@ -93,8 +94,8 @@ struct Pane: View {
                     link.explain(nil, selection: selection)
                 }
                 Divider()
-                Button("Restart Shell…") { workspace.confirm = .restart(id) }.disabled(!link.hasControl)
-                Button("End Shell…", role: .destructive) { workspace.confirm = .close(id) }
+                Button("Restart Shell…") { workspace.request(.restart, for: id) }.disabled(!link.hasControl)
+                Button("End Shell…", role: .destructive) { workspace.request(.close, for: id) }
             } label: {
                 Image(systemName: "ellipsis.circle")
             }.menuIndicator(.hidden).fixedSize()
@@ -118,7 +119,7 @@ struct Pane: View {
                 workspace.updatePane(id) { state in
                     state.zoom = delta == 0 ? 0 : min(40, max(-40, state.zoom + delta))
                 }
-            }, close: { [weak workspace] in workspace?.confirm = .close(id) },
+            }, close: { [weak workspace] in workspace?.request(.close, for: id) },
             attached: { [weak workspace, weak runtime] view in
                 DispatchQueue.main.async { [weak view] in
                     guard let runtime, let view else { return }
@@ -131,7 +132,7 @@ struct Pane: View {
             paneAction: { [weak workspace, weak link] action in
                 switch action {
                 case .split(let right): workspace?.split(beside: id, right: right)
-                case .closeSplit: workspace?.confirm = .close(id)
+                case .closeSplit: workspace?.request(.close, for: id)
                 case .focus(let key): workspace?.focus(id, arrow: key)
                 case .agent: link?.toggleAgent()
                 case .settings: settings()

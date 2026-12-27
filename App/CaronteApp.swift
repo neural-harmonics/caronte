@@ -1,4 +1,5 @@
 import NHDrawer
+import NHTerminalUI
 import SwiftUI
 import TerminalKit
 
@@ -66,7 +67,7 @@ import TerminalKit
                     if let focus = workspace.commandLayout?.focus { workspace.split(beside: focus, right: false) }
                 }.keyboardShortcut("d", modifiers: [.command, .shift])
                 Button("End Pane…") {
-                    if let focus = workspace.commandLayout?.focus { workspace.confirm = .close(focus) }
+                    if let focus = workspace.commandLayout?.focus { workspace.request(.close, for: focus) }
                 }.keyboardShortcut("w", modifiers: [.command, .shift])
                 Divider()
                 Button("Find…") { workspace.active?.finder.open() }.keyboardShortcut("f")
@@ -164,12 +165,14 @@ struct WorkspaceView: View {
         .alert(
             item: Binding<Workspace.Confirmation?>(
                 get: {
-                    guard let action = workspace.confirm, layout.tree.terminals.contains(action.id) else { return nil }
+                    guard let action = workspace.confirm, layout.tree.terminals.contains(action.shell.id) else {
+                        return nil
+                    }
                     return action
                 }, set: { workspace.confirm = $0 })
         ) { action in
             let restart: Bool
-            switch action {
+            switch action.action {
             case .close: restart = false
             case .restart: restart = true
             }
@@ -190,20 +193,21 @@ struct WorkspaceView: View {
     }
 
     private func branch(_ tree: TerminalTree) -> AnyView {
-        switch tree {
-        case .pane(let id):
-            guard let pane = workspace.runtimes[id], let shell = workspace.saved.shells[id] else {
-                return AnyView(EmptyView())
-            }
-            return AnyView(
-                Pane(workspace: workspace, shell: shell, runtime: pane, link: pane.link)
-                    .environmentObject(providers).id(ObjectIdentifier(pane)))
-        case .split(let id, let vertical, let fraction, let a, let b):
-            return AnyView(
-                NativeDivision(vertical: vertical, fraction: fraction, first: branch(a), second: branch(b)) {
-                    workspace.saved[layout: layout.id]?.tree.divide(id, fraction: $0)
-                }.id(id))
-        }
+        let owner = layout.id
+        return AnyView(
+            NHTerminalPanes(
+                tree: tree,
+                changed: { id, ratio in
+                    workspace.saved[layout: owner]?.tree.divide(id, fraction: ratio)
+                }
+            ) { id in
+                guard let pane = workspace.runtimes[id], let shell = workspace.saved.shells[id] else {
+                    return AnyView(EmptyView())
+                }
+                return AnyView(
+                    Pane(workspace: workspace, shell: shell, runtime: pane, link: pane.link)
+                        .environmentObject(providers).id(ObjectIdentifier(pane)))
+            })
     }
 }
 

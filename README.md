@@ -4,7 +4,7 @@ Caronte is a native macOS 14+ terminal. Its drawer organizes terminals and split
 
 ## Build and run
 
-Keep `caronte`, `nh-ui`, `terminal-kit` and `agent-providers` side by side. Use full Xcode with the Metal toolchain and Go 1.21 or newer. The checked-in project includes the helper targets from Terminal Kit. Run `xcodegen generate` after editing either XcodeGen definition. Review the pinned SwiftTerm build plugin if Xcode prompts for approval.
+Keep `caronte`, `nh-ui`, `terminal-kit` and `agent-providers` side by side. Use full Xcode with the Metal toolchain for the build. The project embeds the local Terminal Kit daemon and MCP server. Run `xcodegen generate` after editing either XcodeGen definition. Review the pinned SwiftTerm build plugin if Xcode prompts for approval.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -12,13 +12,24 @@ xcodebuild -scheme CaronteApp -configuration Debug -destination 'platform=macOS'
 open build/Build/Products/Debug/Caronte.app
 ```
 
-Use ⌘N to create a terminal and the plus button to create a group. Use the row menu to add shortcuts or link a terminal to a group. The global shortcut is initially unassigned. Use ⌘D or ⇧⌘D to split, ⌘F to search and ⌘I for Terminal Agent. Select the profile in each pane header. Open Settings to edit profiles, import iTerm colors, browse a public HTTPS Git theme repository and select provider executables. Choose a folder and save its collection for offline use. Forgetting the repository keeps installed themes. The SSH sheet requires an already trusted host and noninteractive key authentication. Connect installs or updates the remote helper under `~/.osx-assistant` on that host.
+Use ⌘N to create a terminal and the plus button to create a group. Use the row menu to add shortcuts or link a terminal to a group. The global shortcut is initially unassigned. Use ⌘D or ⇧⌘D to split, ⌘F to search and ⌘I for Terminal Agent. Select the profile in each pane header. Open Settings to edit profiles, import iTerm colors, browse a public HTTPS Git theme repository and select provider executables. Choose a folder and save its collection for offline use. Forgetting the repository keeps installed themes.
+
+## SSH
+
+Save an OpenSSH alias or `user@hostname` in Settings. Choose it in New Terminal. Leave the directory at `~` and the shell and startup command empty for a normal interactive login. Caronte runs `/usr/bin/ssh -tt -- destination` in a local PTY. OpenSSH handles configuration, host keys and authentication in the terminal. Caronte installs nothing on the server.
+
+Enter an absolute remote directory manually if needed. An explicit directory, shell or startup command adds a quoted remote command that requires a POSIX-compatible login shell. Remote folder browsing and helper-based command tracking are unavailable. Existing host entries retain their identities and destinations. Caronte refuses to attach to an old helper-backed session and leaves it running.
+
+The local daemon can keep SSH connected across window closure or **Keep Running** on quit. A broken connection ends this session. To keep remote work across network loss, run a multiplexer such as tmux on the server and reattach after reconnecting.
+
+## Local data
+
 
 Closing the window leaves shells running. Use End Shell in the pane menu to stop work. On first launch Caronte imports an existing `workspace.json` under `~/Library/Application Support/Neural Harmonics/SwiftTerm` into `library.json`. It retains the source unchanged. Groups live in `groups.json` and private session records in `Sessions`. If loading fails, quit Caronte and back up the entire directory before restoring a known good copy of the affected file. Keep those records private. Appearance, window placement and CLI preferences use the `org.neuralharmonics.SwiftTerm` domain.
 
 ## Verify
 
-After the Debug build, run `sh Tests/workspace.sh`. It exercises the actual app module with temporary sessions, scripted providers and the embedded MCP server. Checks include corrupt workspace preservation, live read-only previews, search, profile persistence, cross-pane approval isolation, remount and explicit shutdown.
+After the Debug build, run `python3 -B Tests/direct_ssh.py` for an isolated loopback login and bundle checks. Run `sh Tests/workspace.sh` for the desktop fixture. It exercises the actual app module with temporary sessions, scripted providers and the embedded MCP server. Checks include corrupt workspace preservation, live read-only previews, search, profile persistence, shortcut conflicts, cross-pane approval isolation, pending approval and draft preservation across docking, remount and explicit shutdown.
 
 Optional live checks require authenticated CLIs on PATH. Each asks the CLI to echo a disposable variable and read only that command’s result. They can use provider quota.
 
