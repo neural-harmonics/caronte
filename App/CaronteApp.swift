@@ -1,7 +1,7 @@
 import SwiftUI
 import TerminalKit
 
-@main struct SwiftTermApp: App {
+@main struct CaronteApp: App {
     @StateObject private var workspace = Workspace()
     @StateObject private var providers = Providers()
     @AppStorage("appearance") private var appearance = "System"
@@ -14,7 +14,7 @@ import TerminalKit
     }
 
     var body: some Scene {
-        Window("SwiftTerm", id: "workspace") {
+        Window("Caronte", id: "workspace") {
             WorkspaceView(workspace: workspace)
                 .environmentObject(providers)
                 .preferredColorScheme(scheme)
@@ -56,7 +56,7 @@ struct WorkspaceView: View {
         Group {
             if workspace.loadFailed {
                 ContentUnavailableView("Workspace unavailable", systemImage: "exclamationmark.triangle",
-                    description: Text("Recover workspace.json in Application Support/Neural Harmonics/SwiftTerm and reopen SwiftTerm."))
+                    description: Text("Recover workspace.json in Application Support/Neural Harmonics/SwiftTerm and reopen Caronte."))
             } else {
                 branch(workspace.saved.layout.tree)
             }

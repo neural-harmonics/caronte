@@ -1,0 +1,631 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1F9E417BF16B2C4BDF248B58 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE49E4E86F674C21B180FF1 /* main.swift */; };
+		3E230209B4BF07C289CCF5D0 /* CaronteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B98D614BA442849C656402 /* CaronteApp.swift */; };
+		40EBCD6C0A1B417B72C07C7F /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = A9EDD1347F5FE90F0A797957 /* SwiftTerm */; };
+		44876D65B9DED2A41B188137 /* TerminalRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 576A70F2338D2E40BC340DA6 /* TerminalRuntime */; };
+		4B578831DB0BC1A903B1BA5D /* Pane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E55B926A0E08C0BF435695EE /* Pane.swift */; };
+		4BCF87226A6714FC9C1A9E0B /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7439EC69781DC9985BEC4D /* main.swift */; };
+		6049B407C852273B59920A4B /* TerminalKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9720AC8B628477A7A02F6237 /* TerminalKit */; };
+		694BCA510D2EA69F6ED70562 /* TerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = 58D494733CD0F2B8D79232B1 /* TerminalCore */; };
+		7112A08ED86149DCA93B558C /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 007F35F02951136C4AF70E09 /* Workspace.swift */; };
+		738FE1801657856C51F99DF1 /* TerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = A4AC8CCCD0DC8E394E8E1F39 /* TerminalCore */; };
+		751F648F26C9F6C757BE0BB8 /* ShellIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE688E93F95B60C15AC9D4FC /* ShellIntegration.swift */; };
+		796FF35E821201E9E344F0EB /* TerminalRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 3F16B6CD27A9B8E2586A818D /* TerminalRuntime */; };
+		8AD78CF44093BE5B74257DA2 /* RemoteTerminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FEDCDC96DFDBC1DFB0C003 /* RemoteTerminal.swift */; };
+		A0B7F5BCD6AAF56E21FED608 /* TerminalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE22896474FD8591A2D982EB /* TerminalSession.swift */; };
+		B6B805735855F21750BF20D0 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F61D2B1F1DFE324AB018617 /* Settings.swift */; };
+		C7BC577A8F52C9CCB3BEE2F1 /* Providers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63F05F770BAC7327B7027ED /* Providers.swift */; };
+		D1B78863B9385D101B74694A /* TerminalPTY in Frameworks */ = {isa = PBXBuildFile; productRef = C6921424CAA412758465F568 /* TerminalPTY */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C432D26EED8BA8D0F982CC10 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8DE40AE5CA9DCFDF28EF8D85 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 28E1E5A58187F8CACF42E478;
+			remoteInfo = TerminalTools;
+		};
+		E501C41626CD4E98E82510F9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8DE40AE5CA9DCFDF28EF8D85 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B8EA60A3CADF3D11901AB8E0;
+			remoteInfo = TerminalDaemon;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		007F35F02951136C4AF70E09 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		0F61D2B1F1DFE324AB018617 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		60FEDCDC96DFDBC1DFB0C003 /* RemoteTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminal.swift; sourceTree = "<group>"; };
+		7A7439EC69781DC9985BEC4D /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		8040D449565903A4EF28282E /* TerminalDaemon */ = {isa = PBXFileReference; includeInIndex = 0; path = TerminalDaemon; sourceTree = BUILT_PRODUCTS_DIR; };
+		8CE49E4E86F674C21B180FF1 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		A121C1A0CF2E884AF8BEEC46 /* TerminalTools */ = {isa = PBXFileReference; includeInIndex = 0; path = TerminalTools; sourceTree = BUILT_PRODUCTS_DIR; };
+		A63F05F770BAC7327B7027ED /* Providers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
+		C7AE6C0CD628754364C95917 /* Caronte.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Caronte.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CB6087797761B286D5C128EA /* terminal-kit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "terminal-kit"; path = "../terminal-kit"; sourceTree = SOURCE_ROOT; };
+		CE688E93F95B60C15AC9D4FC /* ShellIntegration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellIntegration.swift; sourceTree = "<group>"; };
+		DE22896474FD8591A2D982EB /* TerminalSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalSession.swift; sourceTree = "<group>"; };
+		E55B926A0E08C0BF435695EE /* Pane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pane.swift; sourceTree = "<group>"; };
+		E7B98D614BA442849C656402 /* CaronteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaronteApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		264980067AC9EC3BB62027F7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				738FE1801657856C51F99DF1 /* TerminalCore in Frameworks */,
+				796FF35E821201E9E344F0EB /* TerminalRuntime in Frameworks */,
+				D1B78863B9385D101B74694A /* TerminalPTY in Frameworks */,
+				40EBCD6C0A1B417B72C07C7F /* SwiftTerm in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4A43CFF6F6F4E23D9FDC1CD7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6049B407C852273B59920A4B /* TerminalKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		81334122C0C58E754369516A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				694BCA510D2EA69F6ED70562 /* TerminalCore in Frameworks */,
+				44876D65B9DED2A41B188137 /* TerminalRuntime in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		51BF01D579CA441EB82E36B1 = {
+			isa = PBXGroup;
+			children = (
+				CE93F8F71F80506813779E5A /* App */,
+				BE463954405BE6C969903418 /* Packages */,
+				F5268352DA82003AE27D3D09 /* TerminalDaemon */,
+				84606E989917C4393966DFD1 /* TerminalTools */,
+				6A8A3BDB5D8002C977E4CABD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6A8A3BDB5D8002C977E4CABD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C7AE6C0CD628754364C95917 /* Caronte.app */,
+				8040D449565903A4EF28282E /* TerminalDaemon */,
+				A121C1A0CF2E884AF8BEEC46 /* TerminalTools */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		84606E989917C4393966DFD1 /* TerminalTools */ = {
+			isa = PBXGroup;
+			children = (
+				8CE49E4E86F674C21B180FF1 /* main.swift */,
+			);
+			name = TerminalTools;
+			path = "../terminal-kit/Sources/TerminalTools";
+			sourceTree = "<group>";
+		};
+		BE463954405BE6C969903418 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				CB6087797761B286D5C128EA /* terminal-kit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		CE93F8F71F80506813779E5A /* App */ = {
+			isa = PBXGroup;
+			children = (
+				E7B98D614BA442849C656402 /* CaronteApp.swift */,
+				E55B926A0E08C0BF435695EE /* Pane.swift */,
+				A63F05F770BAC7327B7027ED /* Providers.swift */,
+				0F61D2B1F1DFE324AB018617 /* Settings.swift */,
+				007F35F02951136C4AF70E09 /* Workspace.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F5268352DA82003AE27D3D09 /* TerminalDaemon */ = {
+			isa = PBXGroup;
+			children = (
+				7A7439EC69781DC9985BEC4D /* main.swift */,
+				60FEDCDC96DFDBC1DFB0C003 /* RemoteTerminal.swift */,
+				CE688E93F95B60C15AC9D4FC /* ShellIntegration.swift */,
+				DE22896474FD8591A2D982EB /* TerminalSession.swift */,
+			);
+			name = TerminalDaemon;
+			path = "../terminal-kit/Sources/TerminalDaemon";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		28E1E5A58187F8CACF42E478 /* TerminalTools */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CB0C00384807DF43CA01BC09 /* Build configuration list for PBXNativeTarget "TerminalTools" */;
+			buildPhases = (
+				7CC8FAC211DF0E9839B3AA7B /* Sources */,
+				81334122C0C58E754369516A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TerminalTools;
+			packageProductDependencies = (
+				58D494733CD0F2B8D79232B1 /* TerminalCore */,
+				576A70F2338D2E40BC340DA6 /* TerminalRuntime */,
+			);
+			productName = TerminalTools;
+			productReference = A121C1A0CF2E884AF8BEEC46 /* TerminalTools */;
+			productType = "com.apple.product-type.tool";
+		};
+		B8EA60A3CADF3D11901AB8E0 /* TerminalDaemon */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C44B9E3A9D6BCAA1AFF4D1CC /* Build configuration list for PBXNativeTarget "TerminalDaemon" */;
+			buildPhases = (
+				DE9DD2B6C67B78B01D53A3AB /* Sources */,
+				264980067AC9EC3BB62027F7 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TerminalDaemon;
+			packageProductDependencies = (
+				A4AC8CCCD0DC8E394E8E1F39 /* TerminalCore */,
+				3F16B6CD27A9B8E2586A818D /* TerminalRuntime */,
+				C6921424CAA412758465F568 /* TerminalPTY */,
+				A9EDD1347F5FE90F0A797957 /* SwiftTerm */,
+			);
+			productName = TerminalDaemon;
+			productReference = 8040D449565903A4EF28282E /* TerminalDaemon */;
+			productType = "com.apple.product-type.tool";
+		};
+		DD57930E66B043D26E6D5D2C /* CaronteApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D5B2D4F6ECF52F96B8C507F1 /* Build configuration list for PBXNativeTarget "CaronteApp" */;
+			buildPhases = (
+				FC92A1585562929454A17CA5 /* Sources */,
+				4A43CFF6F6F4E23D9FDC1CD7 /* Frameworks */,
+				FB97A5F1167431A9DF29DBA2 /* Embed terminal helpers */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				30C02C82233C436BAE9EDFDE /* PBXTargetDependency */,
+				B36D75163FEDFAD01EC9C503 /* PBXTargetDependency */,
+			);
+			name = CaronteApp;
+			packageProductDependencies = (
+				9720AC8B628477A7A02F6237 /* TerminalKit */,
+			);
+			productName = CaronteApp;
+			productReference = C7AE6C0CD628754364C95917 /* Caronte.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8DE40AE5CA9DCFDF28EF8D85 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = DC7271A7792DB7556CD5C7B3 /* Build configuration list for PBXProject "CaronteApp" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 51BF01D579CA441EB82E36B1;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B64B1F37CE289D5CECC7B74E /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+				38A96E2288486ABE0A797E99 /* XCLocalSwiftPackageReference "../terminal-kit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6A8A3BDB5D8002C977E4CABD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B8EA60A3CADF3D11901AB8E0 /* TerminalDaemon */,
+				28E1E5A58187F8CACF42E478 /* TerminalTools */,
+				DD57930E66B043D26E6D5D2C /* CaronteApp */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		FB97A5F1167431A9DF29DBA2 /* Embed terminal helpers */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed terminal helpers";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "sh ../terminal-kit/embed.sh";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7CC8FAC211DF0E9839B3AA7B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1F9E417BF16B2C4BDF248B58 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DE9DD2B6C67B78B01D53A3AB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8AD78CF44093BE5B74257DA2 /* RemoteTerminal.swift in Sources */,
+				751F648F26C9F6C757BE0BB8 /* ShellIntegration.swift in Sources */,
+				A0B7F5BCD6AAF56E21FED608 /* TerminalSession.swift in Sources */,
+				4BCF87226A6714FC9C1A9E0B /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FC92A1585562929454A17CA5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E230209B4BF07C289CCF5D0 /* CaronteApp.swift in Sources */,
+				4B578831DB0BC1A903B1BA5D /* Pane.swift in Sources */,
+				C7BC577A8F52C9CCB3BEE2F1 /* Providers.swift in Sources */,
+				B6B805735855F21750BF20D0 /* Settings.swift in Sources */,
+				7112A08ED86149DCA93B558C /* Workspace.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		30C02C82233C436BAE9EDFDE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 28E1E5A58187F8CACF42E478 /* TerminalTools */;
+			targetProxy = C432D26EED8BA8D0F982CC10 /* PBXContainerItemProxy */;
+		};
+		B36D75163FEDFAD01EC9C503 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B8EA60A3CADF3D11901AB8E0 /* TerminalDaemon */;
+			targetProxy = E501C41626CD4E98E82510F9 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		441AEA7CDD20FB64A6536995 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.neuralharmonics.SwiftTerm;
+				PRODUCT_MODULE_NAME = CaronteApp;
+				PRODUCT_NAME = Caronte;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		467F859758E8064317A5F71C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		6DC67392E9DCEAF80AFB7905 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		7F219FCB87A6B5BFD398E71C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		93E080EDC9FF9F0ACDEBBBE4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		BEF664672A9A6874A28FCFC9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		CC35488E6D80DDC794A43DE0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.neuralharmonics.SwiftTerm;
+				PRODUCT_MODULE_NAME = CaronteApp;
+				PRODUCT_NAME = Caronte;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		D9737D516874F82F6D91B72F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C44B9E3A9D6BCAA1AFF4D1CC /* Build configuration list for PBXNativeTarget "TerminalDaemon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				93E080EDC9FF9F0ACDEBBBE4 /* Debug */,
+				BEF664672A9A6874A28FCFC9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CB0C00384807DF43CA01BC09 /* Build configuration list for PBXNativeTarget "TerminalTools" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7F219FCB87A6B5BFD398E71C /* Debug */,
+				467F859758E8064317A5F71C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D5B2D4F6ECF52F96B8C507F1 /* Build configuration list for PBXNativeTarget "CaronteApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				441AEA7CDD20FB64A6536995 /* Debug */,
+				CC35488E6D80DDC794A43DE0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DC7271A7792DB7556CD5C7B3 /* Build configuration list for PBXProject "CaronteApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9737D516874F82F6D91B72F /* Debug */,
+				6DC67392E9DCEAF80AFB7905 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		38A96E2288486ABE0A797E99 /* XCLocalSwiftPackageReference "../terminal-kit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../terminal-kit";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B64B1F37CE289D5CECC7B74E /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.21.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		3F16B6CD27A9B8E2586A818D /* TerminalRuntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalRuntime;
+		};
+		576A70F2338D2E40BC340DA6 /* TerminalRuntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalRuntime;
+		};
+		58D494733CD0F2B8D79232B1 /* TerminalCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalCore;
+		};
+		9720AC8B628477A7A02F6237 /* TerminalKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalKit;
+		};
+		A4AC8CCCD0DC8E394E8E1F39 /* TerminalCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalCore;
+		};
+		A9EDD1347F5FE90F0A797957 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B64B1F37CE289D5CECC7B74E /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+		C6921424CAA412758465F568 /* TerminalPTY */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalPTY;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 8DE40AE5CA9DCFDF28EF8D85 /* Project object */;
+}

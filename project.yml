@@ -1,4 +1,4 @@
-name: SwiftTermApp
+name: CaronteApp
 include:
   - path: ../terminal-kit/helpers.yml
     relativePaths: true
@@ -9,14 +9,14 @@ settings:
   SWIFT_VERSION: "5.0"
   CODE_SIGN_IDENTITY: "-"
 targets:
-  SwiftTermApp:
+  CaronteApp:
     type: application
     platform: macOS
-    productName: SwiftTerm
+    productName: Caronte
     sources: [App]
     settings:
-      PRODUCT_NAME: SwiftTerm
-      PRODUCT_MODULE_NAME: SwiftTermApp
+      PRODUCT_NAME: Caronte
+      PRODUCT_MODULE_NAME: CaronteApp
       PRODUCT_BUNDLE_IDENTIFIER: org.neuralharmonics.SwiftTerm
       CURRENT_PROJECT_VERSION: 1
       MARKETING_VERSION: "1.0"
@@ -33,7 +33,7 @@ targets:
         basedOnDependencyAnalysis: false
         script: sh ../terminal-kit/embed.sh
 schemes:
-  SwiftTermApp:
+  CaronteApp:
     build:
       targets:
-        SwiftTermApp: all
+        CaronteApp: all

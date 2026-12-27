@@ -1,15 +1,15 @@
-# SwiftTerm for macOS
+# Caronte for macOS
 
-SwiftTerm is a native macOS 14+ terminal. Its single workspace remembers the split tree, focused pane, shell IDs and profiles. A local shell works without installing Virgy, Claude or Codex. Terminal Agent can use either installed CLI. The emulator is [upstream SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) 1.21.0.
+Caronte is a native macOS 14+ terminal. Its single workspace remembers the split tree, focused pane, shell IDs and profiles. A local shell works without installing Virgy, Claude or Codex. Terminal Agent can use either installed CLI. The emulator is [upstream SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) 1.21.0.
 
 ## Build and run
 
-Keep `SwiftTerm`, `terminal-kit` and `agent-providers` side by side. Use full Xcode with the Metal toolchain and Go 1.21 or newer. The checked-in project includes the helper targets from Terminal Kit. Run `xcodegen generate` after editing either XcodeGen definition. Review the pinned SwiftTerm build plugin if Xcode prompts for approval.
+Keep `caronte`, `terminal-kit` and `agent-providers` side by side. Use full Xcode with the Metal toolchain and Go 1.21 or newer. The checked-in project includes the helper targets from Terminal Kit. Run `xcodegen generate` after editing either XcodeGen definition. Review the pinned SwiftTerm build plugin if Xcode prompts for approval.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-xcodebuild -scheme SwiftTermApp -configuration Debug -destination 'platform=macOS' -derivedDataPath build build
-open build/Build/Products/Debug/SwiftTerm.app
+xcodebuild -scheme CaronteApp -configuration Debug -destination 'platform=macOS' -derivedDataPath build build
+open build/Build/Products/Debug/Caronte.app
 ```
 
 Use ⌘D or ⇧⌘D to split, ⌘F to search and ⌘I for Terminal Agent. Select the profile in each pane header. Open Settings to edit profiles, import iTerm colors and select provider executables. The SSH sheet requires an already trusted host and noninteractive key authentication. Connect installs or updates the remote helper under `~/.osx-assistant` on that host.

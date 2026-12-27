@@ -1,7 +1,7 @@
 import SwiftUI
 import TerminalKit
 import SwiftTerm
-@testable import SwiftTermApp
+@testable import CaronteApp
 
 @MainActor func run() throws {
     let home = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath().path

@@ -3,12 +3,12 @@
 set -eu
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 products="$PWD/build/Build/Products/Debug"
-mac="$products/SwiftTerm.app/Contents/MacOS"
+mac="$products/Caronte.app/Contents/MacOS"
 work=$(mktemp -d /private/tmp/swiftterm-check.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
 for name in TerminalDaemon TerminalTools; do ln -s "$mac/$name" "$work/$name"; done
 ln -s "$products/SwiftTerm_SwiftTerm.bundle" "$work/SwiftTerm_SwiftTerm.bundle"
-xcrun swiftc -I "$products" -Xlinker -rpath -Xlinker "$mac" "$mac/SwiftTerm.debug.dylib" Tests/workspace.swift -o "$work/test"
+xcrun swiftc -I "$products" -Xlinker -rpath -Xlinker "$mac" "$mac/Caronte.debug.dylib" Tests/workspace.swift -o "$work/test"
 case "${1:-}" in
     Claude|Codex)
         export SWIFTTERM_LIVE_PROVIDER="$1"

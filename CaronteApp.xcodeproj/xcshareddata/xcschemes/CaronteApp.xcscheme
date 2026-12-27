@@ -16,10 +16,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "F476A1EA5AB206EA65BB9FFC"
-               BuildableName = "SwiftTerm.app"
-               BlueprintName = "SwiftTermApp"
-               ReferencedContainer = "container:SwiftTermApp.xcodeproj">
+               BlueprintIdentifier = "DD57930E66B043D26E6D5D2C"
+               BuildableName = "Caronte.app"
+               BlueprintName = "CaronteApp"
+               ReferencedContainer = "container:CaronteApp.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,10 +33,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "F476A1EA5AB206EA65BB9FFC"
-            BuildableName = "SwiftTerm.app"
-            BlueprintName = "SwiftTermApp"
-            ReferencedContainer = "container:SwiftTermApp.xcodeproj">
+            BlueprintIdentifier = "DD57930E66B043D26E6D5D2C"
+            BuildableName = "Caronte.app"
+            BlueprintName = "CaronteApp"
+            ReferencedContainer = "container:CaronteApp.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -56,10 +56,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "F476A1EA5AB206EA65BB9FFC"
-            BuildableName = "SwiftTerm.app"
-            BlueprintName = "SwiftTermApp"
-            ReferencedContainer = "container:SwiftTermApp.xcodeproj">
+            BlueprintIdentifier = "DD57930E66B043D26E6D5D2C"
+            BuildableName = "Caronte.app"
+            BlueprintName = "CaronteApp"
+            ReferencedContainer = "container:CaronteApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -73,10 +73,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "F476A1EA5AB206EA65BB9FFC"
-            BuildableName = "SwiftTerm.app"
-            BlueprintName = "SwiftTermApp"
-            ReferencedContainer = "container:SwiftTermApp.xcodeproj">
+            BlueprintIdentifier = "DD57930E66B043D26E6D5D2C"
+            BuildableName = "Caronte.app"
+            BlueprintName = "CaronteApp"
+            ReferencedContainer = "container:CaronteApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
