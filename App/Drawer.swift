@@ -158,9 +158,8 @@ struct Drawer: View {
                 }
             } else if let layout {
                 let ids = layout.tree.terminals
-                Text(
-                    "\(ids.filter { workspace.saved.shells[$0]?.terminalRecord != nil }.count)/\(ids.count) running"
-                )
+                NHTerminalShelfStatus.layout(
+                    running: ids.filter { workspace.saved.shells[$0]?.terminalRecord != nil }.count, total: ids.count)
             }
         } actions: {
             let owner = layout?.id ?? workspace.saved.owner(of: resource.id)?.id
@@ -219,15 +218,30 @@ struct Drawer: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                if showingPane { Button("Back", systemImage: "chevron.left") { back() } }
-                Text("Caronte").font(.headline).allowsHitTesting(false)
-                Spacer()
+                if showingPane { NHToolbarButton(title: "Back", symbol: "chevron.left", action: back) }
+                Text("Caronte").font(.headline).lineLimit(1).allowsHitTesting(false)
+                Spacer(minLength: 4)
                 if showingPane {
-                    Button("Detach", systemImage: "arrow.up.right.square") { workspace.detach(providers) }
+                    NHToolbarButton(title: "Detach", symbol: "arrow.up.right.square") { workspace.detach(providers) }
                 }
-                Picker("Layout", selection: $presentation) {
-                    ForEach(NHDrawerPresentation.allCases, id: \.self) { Text($0.rawValue) }
-                }.fixedSize()
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        NHRowOptionsButton(scope: "Applies to all terminal groups")
+                        Picker("Layout", selection: $presentation) {
+                            ForEach(NHDrawerPresentation.allCases, id: \.self) { Text($0.rawValue) }
+                        }.fixedSize()
+                    }
+                    Menu {
+                        Picker("Layout", selection: $presentation) {
+                            ForEach(NHDrawerPresentation.allCases, id: \.self) { Text($0.rawValue) }
+                        }
+                        Toggle("Live previews", isOn: rows.$previews)
+                        Button("Row settings…") { settings() }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .fixedSize().accessibilityLabel("Drawer options")
+                }
                 NHToolbarButton(
                     title: pinned ? "Unpin" : "Pin above other apps", symbol: pinned ? "pin.fill" : "pin",
                     selected: pinned
@@ -330,15 +344,12 @@ private struct RuntimeStatus: View {
         self.running = running
     }
     var body: some View {
-        if let start, !running, link.status == "Starting" || link.status.hasPrefix("Finished") {
-            Button("Start", action: start).buttonStyle(.link).help("Start in background")
-        } else if agent.proposal != nil {
-            NHStatusLabel(title: "Approval required", tint: .orange)
-        } else if agent.running {
-            NHStatusLabel(title: "Working…", tint: .accentColor, active: true)
+        if let activity = agent.activity {
+            NHTerminalShelfStatus.agent(activity)
+        } else if let start, !running, link.status == "Starting" || link.status.hasPrefix("Finished") {
+            NHTerminalShelfStatus.start(layout: false, action: start)
         } else {
-            Text(link.status == "Starting" ? (running ? "Running" : "Stopped") : link.status).font(
-                .caption)
+            NHTerminalShelfStatus.shell(link.status == "Starting" ? (running ? "Running" : "Stopped") : link.status)
         }
     }
 }

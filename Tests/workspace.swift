@@ -74,11 +74,27 @@ import TerminalKit
         wait("visible editor") { editor.isVisible && editor.contentView?.window === editor }
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         let start = editor.frame
-        editor.setFrame(NSRect(x: start.minX + 8, y: start.minY, width: 760, height: 480), display: true)
-        // setFrame does not emit the end of a user resize. The placement policy
-        // deliberately ignores temporary programmatic sizes such as Zoom.
-        NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: editor)
+        editor.setFrameOrigin(NSPoint(x: start.minX + 8, y: start.minY))
+        func findGrip(_ view: NSView) -> NHResizeHandle.Grip? {
+            if let handle = view as? NHResizeHandle.Grip { return handle }
+            for child in view.subviews {
+                if let grip = findGrip(child) { return grip }
+            }
+            return nil
+        }
+        let grip = findGrip(editor.contentView!)!
+        let origin = grip.convert(NSPoint(x: grip.bounds.midX, y: grip.bounds.midY), to: nil)
+        func resizeEvent(_ type: NSEvent.EventType, _ point: NSPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: editor.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        }
+        let target = NSPoint(x: origin.x + 760 - start.width, y: origin.y + start.height - 480)
+        grip.mouseDown(with: resizeEvent(.leftMouseDown, origin))
+        grip.mouseDragged(with: resizeEvent(.leftMouseDragged, target))
+        grip.mouseUp(with: resizeEvent(.leftMouseUp, target))
         let resized = editor.frame
+        precondition(resized.size == NSSize(width: 760, height: 480) && resized.maxY == start.maxY)
         func dragHeight(_ view: NSView) -> CGFloat? {
             if view is NHWindowDragRegion.DragView { return view.bounds.height }
             for child in view.subviews {

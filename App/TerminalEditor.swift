@@ -60,9 +60,11 @@ struct TerminalEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             NHTerminalSessionFields(
                 // AppKit can commit an untouched empty field when focus leaves it.
-                name: Binding(get: { draft.name ?? "" }, set: { value in
-                    if value != (draft.name ?? "") { draft.name = value.isEmpty ? nil : value }
-                }),
+                name: Binding(
+                    get: { draft.name ?? "" },
+                    set: { value in
+                        if value != (draft.name ?? "") { draft.name = value.isEmpty ? nil : value }
+                    }),
                 prompt: draft.title,
                 hosts: hosts.map { NHSessionHost(id: $0.id, destination: $0.destination) },
                 hostID: Binding(
@@ -140,7 +142,7 @@ struct TerminalEditor: View {
                     Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                     Button(original == nil ? "Create and open" : "Save") { submit() }.keyboardShortcut(
                         .defaultAction)
-                }.disabled(busy)
+                }.padding(.trailing, 22).disabled(busy)
             }
         }.onAppear {
             request?.handler = cancel
@@ -153,6 +155,9 @@ struct TerminalEditor: View {
             .background(NHMaterialSurface(shape: Rectangle())).interactiveDismissDisabled(
                 busy || draft != initial
             )
+            .overlay(alignment: .bottomTrailing) {
+                if !picker.active { NHResizeHandle().frame(width: 22, height: 22).padding(7) }
+            }
             .nhDuplicateTerminal(
                 $duplicate, title: { $0.title },
                 use: { finish($0, existing: true) }, create: { finish(draft, existing: false) })

@@ -14,7 +14,7 @@ open build/Build/Products/Debug/Caronte.app
 
 Use ⌘N to create a terminal and the plus button to create a group. The editor remembers its size and keeps unsaved changes available when a save fails. A matching host, folder and executable offers **Use existing** or **Create another**. Choosing the existing terminal preserves its startup command. New and existing terminals link to the group where you opened the editor.
 
-Choose **Start** to run a local shell while staying on the shelf. **Open** brings that same shell into view. **Detach** moves the whole layout into a separate window. **Dock** brings it back. Double-click the drawer header to reset its placement. Center, Compact and both side positions have separate geometry on each display.
+Choose **Start** to run a local shell while staying on the shelf. **Open** brings that same shell into view. **Detach** moves the whole layout into a separate window. **Dock** brings it back. Use **Rows** in the drawer header to adjust row height and live previews for all groups. Double-click the drawer header to reset its placement. Center, Compact and both side positions have separate geometry on each display.
 
 Use the row menu to add shortcuts or link a terminal to a group. The global shortcut is initially unassigned. Use ⌘D or ⇧⌘D to split, ⌘F to search and ⌘I for Terminal Agent. Select the profile in each pane header. Open Settings to edit profiles, import iTerm colors, browse a public HTTPS Git theme repository and select provider executables. Choose a folder and save its collection for offline use. Forgetting the repository keeps installed themes.
 
