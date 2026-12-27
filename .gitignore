@@ -1,0 +1,8 @@
+build/
+*.xcuserstate
+xcuserdata/
+PROCESS_LOG*
+todo*
+__pycache__/
+
+.DS_Store

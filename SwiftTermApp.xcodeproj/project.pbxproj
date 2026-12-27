@@ -1,0 +1,631 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		220F47475820EBC471372F63 /* ShellIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0126C4FBA2255E7F0974159E /* ShellIntegration.swift */; };
+		34E99D6AA6054D2BF303EE71 /* SwiftTermApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DA5A5D3D6D4B075F03F6DE /* SwiftTermApp.swift */; };
+		3C136942AC498AAF9F89CC64 /* TerminalPTY in Frameworks */ = {isa = PBXBuildFile; productRef = D12D56A0BEE1300CD29647B9 /* TerminalPTY */; };
+		43E053E9C869113B0C641BA3 /* Pane.swift in Sources */ = {isa = PBXBuildFile; fileRef = D956D868B6BAFA232D375B82 /* Pane.swift */; };
+		4AAB9A2815D26DA52A76AB7B /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98648EF9D08EA4B4FB8F38D8 /* Workspace.swift */; };
+		6F847536ABB8FE5F717D00DB /* TerminalRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 501719DDFD2C898EBC460A40 /* TerminalRuntime */; };
+		830D2E1EDEFB8CDAEE4DE905 /* TerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6945AAB20C39E5C625EE7800 /* TerminalCore */; };
+		87222FE7155ACE570EBA2E13 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6096919721951FF7508338DF /* main.swift */; };
+		890557F51066CDA8437406A0 /* TerminalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F3CA408D4EBC78068EB50F /* TerminalSession.swift */; };
+		8BC185755D74B078C21566D5 /* Providers.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF1A3A93AA7A15EDFBDB4602 /* Providers.swift */; };
+		8BEAB0EB177E1989F035CC3B /* TerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = 402C6597E5A24AADE61FA2C5 /* TerminalCore */; };
+		8E963F4DD4DD564CE0CB9056 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F668563BE7491BF12CABAB24 /* main.swift */; };
+		A7FC181A81349F5355525D5A /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = DF1B3C6F3A40933F4A88DDC2 /* SwiftTerm */; };
+		A8798FD96C7E119DA149BE46 /* TerminalKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7FA5EE3E2C3F04C87B9F6188 /* TerminalKit */; };
+		B9007532F4FF0D867950A0C9 /* RemoteTerminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF529C9872738077AE2A672 /* RemoteTerminal.swift */; };
+		CA349CAAE697D7A282775E98 /* TerminalRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 11321C6996C86D2AA75B96E4 /* TerminalRuntime */; };
+		D25831EFE8CB2C49A83F5189 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2C4B7E4854960CADB971BB0 /* Settings.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		18AA999A8F4A65396B7698D4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0B5D84DCE2AD81112460266C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 79111FB42217222C0DFCF5E1;
+			remoteInfo = TerminalDaemon;
+		};
+		ED20870B326F190C0190CAA3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0B5D84DCE2AD81112460266C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9855B3830AA3C361F6D8F580;
+			remoteInfo = TerminalTools;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0126C4FBA2255E7F0974159E /* ShellIntegration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellIntegration.swift; sourceTree = "<group>"; };
+		11A3EFB33AC21CA4F353E9E2 /* terminal-kit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "terminal-kit"; path = "../terminal-kit"; sourceTree = SOURCE_ROOT; };
+		6096919721951FF7508338DF /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		71F3CA408D4EBC78068EB50F /* TerminalSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalSession.swift; sourceTree = "<group>"; };
+		80DA5A5D3D6D4B075F03F6DE /* SwiftTermApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftTermApp.swift; sourceTree = "<group>"; };
+		98648EF9D08EA4B4FB8F38D8 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		9AF529C9872738077AE2A672 /* RemoteTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminal.swift; sourceTree = "<group>"; };
+		BA481BC5D0EE87B6123E455C /* TerminalTools */ = {isa = PBXFileReference; includeInIndex = 0; path = TerminalTools; sourceTree = BUILT_PRODUCTS_DIR; };
+		D008669F9206A0C75B3EB53F /* TerminalDaemon */ = {isa = PBXFileReference; includeInIndex = 0; path = TerminalDaemon; sourceTree = BUILT_PRODUCTS_DIR; };
+		D956D868B6BAFA232D375B82 /* Pane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pane.swift; sourceTree = "<group>"; };
+		EF1A3A93AA7A15EDFBDB4602 /* Providers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
+		F2A58E7E6FBADFB5F4D23C89 /* SwiftTerm.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftTerm.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F2C4B7E4854960CADB971BB0 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		F668563BE7491BF12CABAB24 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		590B632F1101127B1090AB13 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8BEAB0EB177E1989F035CC3B /* TerminalCore in Frameworks */,
+				CA349CAAE697D7A282775E98 /* TerminalRuntime in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6130D5E046ECEAFB9DED8CBC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A8798FD96C7E119DA149BE46 /* TerminalKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A36DEB7D82D46EC0F3DB7EC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				830D2E1EDEFB8CDAEE4DE905 /* TerminalCore in Frameworks */,
+				6F847536ABB8FE5F717D00DB /* TerminalRuntime in Frameworks */,
+				3C136942AC498AAF9F89CC64 /* TerminalPTY in Frameworks */,
+				A7FC181A81349F5355525D5A /* SwiftTerm in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		001845BBE3D9DCDD90318751 /* TerminalTools */ = {
+			isa = PBXGroup;
+			children = (
+				6096919721951FF7508338DF /* main.swift */,
+			);
+			name = TerminalTools;
+			path = "../terminal-kit/Sources/TerminalTools";
+			sourceTree = "<group>";
+		};
+		52525A9EE9DCAB7F003A4AC3 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				11A3EFB33AC21CA4F353E9E2 /* terminal-kit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		916A6198DD5246C8631A6043 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F2A58E7E6FBADFB5F4D23C89 /* SwiftTerm.app */,
+				D008669F9206A0C75B3EB53F /* TerminalDaemon */,
+				BA481BC5D0EE87B6123E455C /* TerminalTools */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B6C6A9F1941159B0074B8E9E = {
+			isa = PBXGroup;
+			children = (
+				E990B9E9270E2B891399D001 /* App */,
+				52525A9EE9DCAB7F003A4AC3 /* Packages */,
+				E3BE5499FC052FDE2A661877 /* TerminalDaemon */,
+				001845BBE3D9DCDD90318751 /* TerminalTools */,
+				916A6198DD5246C8631A6043 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E3BE5499FC052FDE2A661877 /* TerminalDaemon */ = {
+			isa = PBXGroup;
+			children = (
+				F668563BE7491BF12CABAB24 /* main.swift */,
+				9AF529C9872738077AE2A672 /* RemoteTerminal.swift */,
+				0126C4FBA2255E7F0974159E /* ShellIntegration.swift */,
+				71F3CA408D4EBC78068EB50F /* TerminalSession.swift */,
+			);
+			name = TerminalDaemon;
+			path = "../terminal-kit/Sources/TerminalDaemon";
+			sourceTree = "<group>";
+		};
+		E990B9E9270E2B891399D001 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				D956D868B6BAFA232D375B82 /* Pane.swift */,
+				EF1A3A93AA7A15EDFBDB4602 /* Providers.swift */,
+				F2C4B7E4854960CADB971BB0 /* Settings.swift */,
+				80DA5A5D3D6D4B075F03F6DE /* SwiftTermApp.swift */,
+				98648EF9D08EA4B4FB8F38D8 /* Workspace.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		79111FB42217222C0DFCF5E1 /* TerminalDaemon */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6B64AF84A5884DD87AE2F4E8 /* Build configuration list for PBXNativeTarget "TerminalDaemon" */;
+			buildPhases = (
+				B28749C96F6C2ACDA4A186F0 /* Sources */,
+				7A36DEB7D82D46EC0F3DB7EC /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TerminalDaemon;
+			packageProductDependencies = (
+				6945AAB20C39E5C625EE7800 /* TerminalCore */,
+				501719DDFD2C898EBC460A40 /* TerminalRuntime */,
+				D12D56A0BEE1300CD29647B9 /* TerminalPTY */,
+				DF1B3C6F3A40933F4A88DDC2 /* SwiftTerm */,
+			);
+			productName = TerminalDaemon;
+			productReference = D008669F9206A0C75B3EB53F /* TerminalDaemon */;
+			productType = "com.apple.product-type.tool";
+		};
+		9855B3830AA3C361F6D8F580 /* TerminalTools */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 93166CADEC015C6AD91EE6F5 /* Build configuration list for PBXNativeTarget "TerminalTools" */;
+			buildPhases = (
+				884FF896A372F95BD686D002 /* Sources */,
+				590B632F1101127B1090AB13 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TerminalTools;
+			packageProductDependencies = (
+				402C6597E5A24AADE61FA2C5 /* TerminalCore */,
+				11321C6996C86D2AA75B96E4 /* TerminalRuntime */,
+			);
+			productName = TerminalTools;
+			productReference = BA481BC5D0EE87B6123E455C /* TerminalTools */;
+			productType = "com.apple.product-type.tool";
+		};
+		F476A1EA5AB206EA65BB9FFC /* SwiftTermApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7365EB4CB1EC29E551AC7C1C /* Build configuration list for PBXNativeTarget "SwiftTermApp" */;
+			buildPhases = (
+				B2334587C0288A44A84C62C2 /* Sources */,
+				6130D5E046ECEAFB9DED8CBC /* Frameworks */,
+				F06663A0398DF7C977B89C58 /* Embed terminal helpers */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F0B41BB2C0A9C55B7314CBFE /* PBXTargetDependency */,
+				68594AE8FE96B40403DA6015 /* PBXTargetDependency */,
+			);
+			name = SwiftTermApp;
+			packageProductDependencies = (
+				7FA5EE3E2C3F04C87B9F6188 /* TerminalKit */,
+			);
+			productName = SwiftTermApp;
+			productReference = F2A58E7E6FBADFB5F4D23C89 /* SwiftTerm.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0B5D84DCE2AD81112460266C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 7073F892CA3DBB26AF3048F5 /* Build configuration list for PBXProject "SwiftTermApp" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = B6C6A9F1941159B0074B8E9E;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				CE786AD5BF005DCEF3838F96 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+				C454995081D9BAA83BF283DF /* XCLocalSwiftPackageReference "../terminal-kit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 916A6198DD5246C8631A6043 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				79111FB42217222C0DFCF5E1 /* TerminalDaemon */,
+				9855B3830AA3C361F6D8F580 /* TerminalTools */,
+				F476A1EA5AB206EA65BB9FFC /* SwiftTermApp */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		F06663A0398DF7C977B89C58 /* Embed terminal helpers */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed terminal helpers";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "sh ../terminal-kit/embed.sh";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		884FF896A372F95BD686D002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				87222FE7155ACE570EBA2E13 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B2334587C0288A44A84C62C2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				43E053E9C869113B0C641BA3 /* Pane.swift in Sources */,
+				8BC185755D74B078C21566D5 /* Providers.swift in Sources */,
+				D25831EFE8CB2C49A83F5189 /* Settings.swift in Sources */,
+				34E99D6AA6054D2BF303EE71 /* SwiftTermApp.swift in Sources */,
+				4AAB9A2815D26DA52A76AB7B /* Workspace.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B28749C96F6C2ACDA4A186F0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9007532F4FF0D867950A0C9 /* RemoteTerminal.swift in Sources */,
+				220F47475820EBC471372F63 /* ShellIntegration.swift in Sources */,
+				890557F51066CDA8437406A0 /* TerminalSession.swift in Sources */,
+				8E963F4DD4DD564CE0CB9056 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		68594AE8FE96B40403DA6015 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 79111FB42217222C0DFCF5E1 /* TerminalDaemon */;
+			targetProxy = 18AA999A8F4A65396B7698D4 /* PBXContainerItemProxy */;
+		};
+		F0B41BB2C0A9C55B7314CBFE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9855B3830AA3C361F6D8F580 /* TerminalTools */;
+			targetProxy = ED20870B326F190C0190CAA3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0EBD6CE4FCE41BFBA9A9D601 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		1BB126E6747042AAA51D8A35 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.neuralharmonics.SwiftTerm;
+				PRODUCT_MODULE_NAME = SwiftTermApp;
+				PRODUCT_NAME = SwiftTerm;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		5BAD7599400BBC31A362936E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		68E868B0C9EF73745FE697D2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		78367F0E91BEBC5CBFC58223 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		BA49052A1018D210420D9F19 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		BB87071D4A02F41892DF18F3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.neuralharmonics.SwiftTerm;
+				PRODUCT_MODULE_NAME = SwiftTermApp;
+				PRODUCT_NAME = SwiftTerm;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		D1A2E919193909FFAA002D01 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6B64AF84A5884DD87AE2F4E8 /* Build configuration list for PBXNativeTarget "TerminalDaemon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D1A2E919193909FFAA002D01 /* Debug */,
+				68E868B0C9EF73745FE697D2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7073F892CA3DBB26AF3048F5 /* Build configuration list for PBXProject "SwiftTermApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5BAD7599400BBC31A362936E /* Debug */,
+				0EBD6CE4FCE41BFBA9A9D601 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7365EB4CB1EC29E551AC7C1C /* Build configuration list for PBXNativeTarget "SwiftTermApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1BB126E6747042AAA51D8A35 /* Debug */,
+				BB87071D4A02F41892DF18F3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		93166CADEC015C6AD91EE6F5 /* Build configuration list for PBXNativeTarget "TerminalTools" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				78367F0E91BEBC5CBFC58223 /* Debug */,
+				BA49052A1018D210420D9F19 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C454995081D9BAA83BF283DF /* XCLocalSwiftPackageReference "../terminal-kit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../terminal-kit";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		CE786AD5BF005DCEF3838F96 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.21.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		11321C6996C86D2AA75B96E4 /* TerminalRuntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalRuntime;
+		};
+		402C6597E5A24AADE61FA2C5 /* TerminalCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalCore;
+		};
+		501719DDFD2C898EBC460A40 /* TerminalRuntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalRuntime;
+		};
+		6945AAB20C39E5C625EE7800 /* TerminalCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalCore;
+		};
+		7FA5EE3E2C3F04C87B9F6188 /* TerminalKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalKit;
+		};
+		D12D56A0BEE1300CD29647B9 /* TerminalPTY */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalPTY;
+		};
+		DF1B3C6F3A40933F4A88DDC2 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CE786AD5BF005DCEF3838F96 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 0B5D84DCE2AD81112460266C /* Project object */;
+}
