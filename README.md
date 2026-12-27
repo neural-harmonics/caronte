@@ -12,7 +12,11 @@ xcodebuild -scheme CaronteApp -configuration Debug -destination 'platform=macOS'
 open build/Build/Products/Debug/Caronte.app
 ```
 
-Use ⌘N to create a terminal and the plus button to create a group. Use the row menu to add shortcuts or link a terminal to a group. The global shortcut is initially unassigned. Use ⌘D or ⇧⌘D to split, ⌘F to search and ⌘I for Terminal Agent. Select the profile in each pane header. Open Settings to edit profiles, import iTerm colors, browse a public HTTPS Git theme repository and select provider executables. Choose a folder and save its collection for offline use. Forgetting the repository keeps installed themes.
+Use ⌘N to create a terminal and the plus button to create a group. The editor remembers its size and keeps unsaved changes available when a save fails. A matching host, folder and executable offers **Use existing** or **Create another**. Choosing the existing terminal preserves its startup command. New and existing terminals link to the group where you opened the editor.
+
+Choose **Start** to run a local shell while staying on the shelf. **Open** brings that same shell into view. **Detach** moves the whole layout into a separate window. **Dock** brings it back. Double-click the drawer header to reset its placement. Center, Compact and both side positions have separate geometry on each display.
+
+Use the row menu to add shortcuts or link a terminal to a group. The global shortcut is initially unassigned. Use ⌘D or ⇧⌘D to split, ⌘F to search and ⌘I for Terminal Agent. Select the profile in each pane header. Open Settings to edit profiles, import iTerm colors, browse a public HTTPS Git theme repository and select provider executables. Choose a folder and save its collection for offline use. Forgetting the repository keeps installed themes.
 
 ## SSH
 
@@ -30,6 +34,8 @@ Closing the window leaves shells running. Use End Shell in the pane menu to stop
 ## Verify
 
 After the Debug build, run `python3 -B Tests/direct_ssh.py` for an isolated loopback login and bundle checks. Run `sh Tests/workspace.sh` for the desktop fixture. It exercises the actual app module with temporary sessions, scripted providers and the embedded MCP server. Checks include corrupt workspace preservation, live read-only previews, search, profile persistence, shortcut conflicts, cross-pane approval isolation, pending approval and draft preservation across docking, remount and explicit shutdown.
+
+With both Debug builds available, run `python3 -B ../virgy/Tests/terminal_approval_isolation.py` to exercise simultaneous scripted decisions. The two fixture processes exchange only proposal IDs in a temporary directory. Neither decision may grant permissions or send input to the other shell.
 
 Optional live checks require authenticated CLIs on PATH. Each asks the CLI to echo a disposable variable and read only that command’s result. They can use provider quota.
 

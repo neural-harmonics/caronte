@@ -12,6 +12,8 @@ struct Preferences: View {
     @AppStorage("drawerPresentation") private var presentation = "Center"
     @AppStorage("terminalPreviews") private var previews = true
     @AppStorage("drawerRowHeight") private var rowHeight = 40.0
+    @AppStorage("terminalDefaultIntegration") private var integration = true
+    @AppStorage("terminalDefaultNotifications") private var notifications = false
     @AppStorage("terminalBlocks") private var blocks = false
     @State private var selected = 0
     @State private var browsing = false
@@ -38,7 +40,9 @@ struct Preferences: View {
                 Slider(value: $rowHeight, in: 32...92, step: 4) { Text("Row height") }
             }
             Section("Terminal") {
-                Toggle("Show command blocks", isOn: $blocks)
+                NHTerminalDefaults(tracking: $integration, notifications: $notifications, blocks: $blocks)
+                Text("Tracking and notification defaults apply to new local terminals.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Shell profiles") {
                 Picker("Profile", selection: $selected) {
@@ -46,7 +50,8 @@ struct Preferences: View {
                         Text(workspace.saved.profiles[i].name).tag(i)
                     }
                 }
-                ProfileFields(profile: $workspace.saved.profiles[selected], palettes: workspace.saved.palettes)
+                ProfileFields(
+                    profile: $workspace.saved.profiles[selected], palettes: workspace.saved.palettes)
                 HStack {
                     Button("New Profile") {
                         addProfile(TerminalProfile(name: "Profile \(workspace.saved.profiles.count + 1)"))
@@ -86,9 +91,10 @@ struct Preferences: View {
                     }
                 }
             }
-        }.formStyle(.grouped).frame(width: 545, height: 610)
+        }.formStyle(.grouped).frame(minWidth: 520, idealWidth: 620, minHeight: 420, idealHeight: 610)
             .alert(
-                "Remove profile?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                "Remove profile?",
+                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                 presenting: removing
             ) { profile in
                 Button("Remove", role: .destructive) {
@@ -110,7 +116,9 @@ struct Preferences: View {
                 Text($0.name)
             }
             .onChange(of: workspace.profileToEdit, initial: true) { _, id in
-                guard let id, let index = workspace.saved.profiles.firstIndex(where: { $0.id == id }) else { return }
+                guard let id, let index = workspace.saved.profiles.firstIndex(where: { $0.id == id }) else {
+                    return
+                }
                 selected = index
                 workspace.profileToEdit = nil
             }
@@ -180,7 +188,9 @@ struct SSHSheet: View {
                 Button("Connect") {
                     do {
                         let host = try workspace.host(named: destination)
-                        let shell = Shell(remote: host, folder: folder, executable: "", integration: false)
+                        let shell = Shell(
+                            remote: host, folder: folder, executable: "", integration: false, notifications: false
+                        )
                         _ = try shell.directSSH?.arguments(command: nil)
                         try workspace.saveShell(shell, original: nil)
                         dismiss()
@@ -219,7 +229,8 @@ private struct SSHHostSection: View {
             if !problem.isEmpty { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
         }
         .alert(
-            "Forget Host?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            "Forget Host?",
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
             presenting: pending
         ) { host in
             Button("Forget Host", role: .destructive) {
@@ -246,7 +257,9 @@ private struct SSHHostSection: View {
 
     private func open(_ host: SSHHost) {
         do {
-            try workspace.saveShell(Shell(remote: host, folder: "~", executable: "", integration: false), original: nil)
+            try workspace.saveShell(
+                Shell(remote: host, folder: "~", executable: "", integration: false, notifications: false),
+                original: nil)
             workspace.controller.show()
         } catch { problem = error.localizedDescription }
     }
@@ -286,14 +299,18 @@ private struct ThemeBrowser: View {
                 }.onChange(of: folder) { selected = nil }
             }
             if let catalog {
-                Text("\(catalog.source.repository) · \(catalog.source.revision.prefix(8)) · \(catalog.skipped) skipped")
-                    .font(.caption).lineLimit(1).truncationMode(.middle)
+                Text(
+                    "\(catalog.source.repository) · \(catalog.source.revision.prefix(8)) · \(catalog.skipped) skipped"
+                )
+                .font(.caption).lineLimit(1).truncationMode(.middle)
                 TextField("Filter themes", text: $query)
                 HStack {
                     List(selection: $selected) {
                         ForEach(
-                            catalog.entries.keys.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
-                                .sorted(), id: \.self
+                            catalog.entries.keys.filter {
+                                query.isEmpty || $0.localizedCaseInsensitiveContains(query)
+                            }
+                            .sorted(), id: \.self
                         ) { name in
                             Text(name).tag(name)
                         }
@@ -301,7 +318,9 @@ private struct ThemeBrowser: View {
                     if let selected, let entry = catalog.entries[selected] {
                         VStack {
                             NHTerminalThemeSample(style: PaneStyle(profile: profile, palette: entry.palette))
-                            Button("Use \(selected) for \(profile.name)") { apply(entry.palette, catalog: catalog) }
+                            Button("Use \(selected) for \(profile.name)") {
+                                apply(entry.palette, catalog: catalog)
+                            }
                         }
                     } else {
                         ContentUnavailableView("Select a theme", systemImage: "paintpalette")

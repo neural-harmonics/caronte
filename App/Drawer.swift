@@ -1,4 +1,5 @@
 import NHDrawer
+import NHTerminalUI
 import NHUI
 import NHWindows
 import SwiftUI
@@ -35,15 +36,27 @@ struct Drawer: View {
         return workspace.saved.shells[resource.id]?.title ?? "Terminal"
     }
 
-    private var results: [NHDrawerResourceID] {
+    var results: [NHDrawerResourceID] {
         let query = service.state.search
         if query.isEmpty { return group?.members ?? all }
-        return all.filter { resource in
-            let shell = workspace.saved.shells[resource.id]
+        return all.compactMap { resource -> (NHDrawerResourceID, Int, String)? in
+            let ids =
+                resource.kind == "layout"
+                ? workspace.saved.layouts.first { $0.id == resource.id }?.tree.terminals ?? []
+                : [resource.id]
             let names = service.state.tabs.filter { $0.members.contains(resource) }.map(\.title)
-            let fields = [title(resource), shell?.folder ?? "", shell?.remote?.destination ?? ""] + names
-            return fields.contains { $0.localizedCaseInsensitiveContains(query) }
-        }
+            let fields = ids.compactMap { workspace.saved.shells[$0] }.flatMap {
+                [$0.title, $0.folder, $0.unavailableHost ?? $0.remote?.destination ?? "Local"]
+            }
+            let name = title(resource)
+            guard
+                let rank = NHDrawerSearch.rank(
+                    query, title: name, metadata: (fields + names).joined(separator: " · "))
+            else { return nil }
+            return (resource, rank, name)
+        }.sorted {
+            $0.1 == $1.1 ? $0.2.localizedStandardCompare($1.2) == .orderedAscending : $0.1 < $1.1
+        }.map { $0.0 }
     }
 
     private func perform(_ action: () throws -> Void) {
@@ -57,7 +70,7 @@ struct Drawer: View {
     @ViewBuilder private func actions(_ resource: NHDrawerResourceID) -> some View {
         Button("Open") { open(resource) }
         if let shell = workspace.saved.shells[resource.id], resource.kind == "terminal" {
-            Button("Edit Terminal…") { workspace.editor = shell }
+            Button("Edit Terminal…") { workspace.editTerminal(shell) }
             Button("Delete Terminal…", role: .destructive) { deleting = shell }
                 .disabled(
                     shell.terminalRecord != nil
@@ -68,13 +81,16 @@ struct Drawer: View {
         } else {
             Button("Add to tab bar") {
                 perform {
-                    try service.createTab(title: title(resource), destination: .resource(resource), placement: .pinned)
+                    try service.createTab(
+                        title: title(resource), destination: .resource(resource), placement: .pinned)
                 }
             }
         }
         ForEach(service.state.tabs.filter(\.isGroup)) { tab in
             if tab.members.contains(resource) {
-                Button("Remove from " + tab.title) { perform { try service.unlinkResource(resource, from: tab.id) } }
+                Button("Remove from " + tab.title) {
+                    perform { try service.unlinkResource(resource, from: tab.id) }
+                }
             } else {
                 Button("Add to " + tab.title) { perform { try service.linkResource(resource, to: tab.id) } }
             }
@@ -111,8 +127,9 @@ struct Drawer: View {
         let layout = workspace.saved.layouts.first { $0.id == resource.id }
         let tree = shell.map { TerminalTree.pane($0.id) } ?? layout?.tree
         let preview = tree.flatMap { tree -> AnyView? in
-            guard tree.terminals.contains(where: { workspace.saved.shells[$0]?.terminalRecord != nil }) else {
-                return nil
+            guard tree.terminals.contains(where: { workspace.saved.shells[$0]?.terminalRecord != nil })
+            else {
+                return AnyView(snapshot(tree))
             }
             return AnyView(NHHoverPreview { snapshot(tree) })
         }
@@ -120,51 +137,50 @@ struct Drawer: View {
             Button {
                 open(resource)
             } label: {
-                HStack {
-                    Image(systemName: shell == nil ? "rectangle.split.2x2" : "terminal.fill")
-                        .foregroundStyle(nhTerminalTint(shell?.customColor, fallback: shell?.color ?? .blue))
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(title(resource)).font(.headline).lineLimit(1)
-                        if !rows.singleLine {
-                            Text(shell == nil ? "Terminal layout" : "Terminal").font(.caption).foregroundStyle(
-                                .secondary)
-                        }
-                    }
-                    Spacer()
-                    Text(
-                        shell.map { ($0.unavailableHost ?? $0.remote?.destination ?? "Local") + " · " + $0.folder }
-                            ?? "\(layout?.tree.terminals.count ?? 0) panes"
-                    )
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }.contentShape(Rectangle())
+                let hosts =
+                    tree?.terminals.compactMap { workspace.saved.shells[$0] }.map {
+                        $0.unavailableHost ?? $0.remote?.destination ?? "Local"
+                    } ?? []
+                NHTerminalRowLabel(
+                    title: title(resource), layout: shell == nil,
+                    host: Set(hosts).sorted().joined(separator: " · "), folder: shell?.folder ?? "",
+                    tint: nhTerminalTint(shell?.customColor, fallback: shell?.color ?? .mint),
+                    search: service.state.search.isEmpty ? nil : (service.state.search, appearance.palette.accent))
             }.buttonStyle(.plain)
         } status: {
             if let shell, let runtime = workspace.runtimes[shell.id] {
                 if shell.unavailableHost != nil {
                     Text("SSH unavailable")
                 } else {
-                    RuntimeStatus(link: runtime.link, running: shell.terminalRecord != nil)
+                    RuntimeStatus(
+                        link: runtime.link, running: shell.terminalRecord != nil,
+                        start: shell.remote == nil ? { workspace.startInBackground(shell) } : nil)
                 }
             } else if let layout {
                 let ids = layout.tree.terminals
-                Text("\(ids.filter { workspace.saved.shells[$0]?.terminalRecord != nil }.count)/\(ids.count) running")
+                Text(
+                    "\(ids.filter { workspace.saved.shells[$0]?.terminalRecord != nil }.count)/\(ids.count) running"
+                )
             }
         } actions: {
-            Button("Open", systemImage: "arrow.right.circle") { open(resource) }.labelStyle(.iconOnly)
-            Button("Detach", systemImage: "arrow.up.right.square") {
-                perform {
-                    try workspace.open(resource)
-                    workspace.detach(providers)
-                }
-            }.labelStyle(.iconOnly).disabled(
-                workspace.windows[layout?.id ?? workspace.saved.owner(of: resource.id)?.id ?? resource.id] != nil)
+            let owner = layout?.id ?? workspace.saved.owner(of: resource.id)?.id
+            NHTerminalRowActions(
+                id: resource.id, title: title(resource),
+                detached: owner.flatMap { workspace.windows[$0] } != nil,
+                open: { open(resource) },
+                detach: {
+                    perform {
+                        try workspace.open(resource)
+                        workspace.detach(providers)
+                    }
+                },
+                dock: { perform { try workspace.dock(resource) } })
             Menu {
                 actions(resource)
             } label: {
                 Image(systemName: "ellipsis")
             }
-            .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More actions")
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).nhDrawerControl("More actions")
         }.contextMenu { actions(resource) }.draggable(service.dragToken(for: resource))
     }
 
@@ -173,8 +189,9 @@ struct Drawer: View {
             HStack {
                 Text(group?.title ?? "Terminals").font(.headline)
                 Spacer()
-                TextField("Search", text: Binding(get: { service.state.search }, set: service.search)).frame(
-                    maxWidth: 220)
+                TextField("Search", text: Binding(get: { service.state.search }, set: service.search))
+                    .frame(
+                        maxWidth: 220)
                 if let group {
                     Menu("Add existing") {
                         ForEach(all.filter { !group.members.contains($0) }, id: \.self) { id in
@@ -182,13 +199,15 @@ struct Drawer: View {
                         }
                     }.fixedSize()
                 }
-                Button("New Terminal", systemImage: "plus") { workspace.editor = Shell() }
+                Button("New Terminal", systemImage: "plus") { workspace.editTerminal() }
             }
             if results.isEmpty {
                 ContentUnavailableView(
-                    all.isEmpty ? "Create your first terminal" : "No terminals found", systemImage: "terminal")
+                    all.isEmpty ? "Create your first terminal" : "No terminals found", systemImage: "terminal"
+                )
             } else {
-                ScrollView { LazyVStack { ForEach(results, id: \.self) { row($0) } } }
+                NHResourceHeader()
+                ScrollView { LazyVStack(spacing: rows.gap) { ForEach(results, id: \.self) { row($0) } } }
             }
         }.padding(12)
     }
@@ -215,15 +234,28 @@ struct Drawer: View {
                 ) { pinned.toggle() }
                 NHToolbarButton(title: "Settings", symbol: "gear") { settings() }
                 NHToolbarButton(title: "Hide Drawer", symbol: "xmark") { workspace.controller.hide() }
-            }.padding(.horizontal, 12).modifier(NHBarHeight()).background(
-                NHWindowDragRegion { workspace.controller.position(presentation, expanded: showingPane) })
+            }.nhDragBar { workspace.controller.reset(presentation, expanded: showingPane) }
             NHDrawerView(service: service) {
-                if showingPane { WorkspaceView(workspace: workspace).id(workspace.drawerMount) } else { shelf }
+                if showingPane {
+                    WorkspaceView(workspace: workspace).id(workspace.drawerMount)
+                } else {
+                    shelf
+                }
             }
         }.frame(minWidth: 620, minHeight: 420)
             .background(NHMaterialSurface(shape: Rectangle()))
-            .background(DrawerAnchor(controller: workspace.controller, pinned: pinned))
-            .onChange(of: presentation) { _, value in workspace.controller.position(value, expanded: showingPane) }
+            .ignoresSafeArea(.container, edges: .top)
+            .background(
+                DrawerAnchor(
+                    controller: workspace.controller, pinned: pinned, presentation: presentation,
+                    expanded: showingPane)
+            )
+            .onChange(of: showingPane) {
+                workspace.controller.position(presentation, expanded: showingPane)
+            }
+            .onChange(of: presentation) { _, value in
+                workspace.controller.position(value, expanded: showingPane)
+            }
             .onChange(of: display) { workspace.controller.position(presentation, expanded: showingPane) }
             .onChange(of: service.state.selection) { _, tab in
                 if case .resource(let id) = tab {
@@ -235,7 +267,6 @@ struct Drawer: View {
                 }
             }
             .onExitCommand { if workspace.active?.finder.visible != true { back() } }
-            .sheet(item: $workspace.editor) { shell in TerminalEditor(workspace: workspace, initial: shell) }
             .sheet(
                 isPresented: Binding(get: { workspace.showingSSH }, set: { workspace.showingSSH = $0 })
             ) {
@@ -275,7 +306,11 @@ struct Drawer: View {
     private func back() {
         if showingPane {
             service.back()
-            if let resource = service.state.current { open(resource) } else { workspace.saved.shelf = true }
+            if let resource = service.state.current {
+                open(resource)
+            } else {
+                workspace.saved.shelf = true
+            }
         } else if !service.back() {
             workspace.controller.hide()
         }
@@ -287,18 +322,23 @@ private struct RuntimeStatus: View {
     @ObservedObject var agent: TerminalAgent
     let running: Bool
 
-    init(link: ShellConnection, running: Bool) {
+    let start: (() -> Void)?
+    init(link: ShellConnection, running: Bool, start: (() -> Void)?) {
+        self.start = start
         self.link = link
         self.agent = link.agent
         self.running = running
     }
     var body: some View {
-        if agent.proposal != nil {
+        if let start, !running, link.status == "Starting" || link.status.hasPrefix("Finished") {
+            Button("Start", action: start).buttonStyle(.link).help("Start in background")
+        } else if agent.proposal != nil {
             NHStatusLabel(title: "Approval required", tint: .orange)
         } else if agent.running {
             NHStatusLabel(title: "Working…", tint: .accentColor, active: true)
         } else {
-            Text(link.status == "Starting" ? (running ? "Running" : "Stopped") : link.status).font(.caption)
+            Text(link.status == "Starting" ? (running ? "Running" : "Stopped") : link.status).font(
+                .caption)
         }
     }
 }
@@ -306,6 +346,8 @@ private struct RuntimeStatus: View {
 private struct DrawerAnchor: NSViewRepresentable {
     let controller: NHDrawerWindowController
     let pinned: Bool
+    let presentation: NHDrawerPresentation
+    let expanded: Bool
     @Environment(\.openWindow) private var openWindow
     func makeNSView(context: Context) -> NSView { NSView() }
     func updateNSView(_ view: NSView, context: Context) {
@@ -315,11 +357,16 @@ private struct DrawerAnchor: NSViewRepresentable {
             guard controller.window !== window else { return }
             let open = openWindow
             controller.reopen = { open(id: "workspace") }
-            controller.attach(window)
             window.titleVisibility = .hidden
-            let key = "SwiftTerm.workspace.v1"
-            if !window.setFrameUsingName(key) { window.center() }
-            window.setFrameAutosaveName(key)
+            window.styleMask.insert(.fullSizeContentView)
+            window.titlebarAppearsTransparent = true
+            window.titlebarSeparatorStyle = .none
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                window.standardWindowButton(button)?.isHidden = true
+            }
+            window.minSize = NSSize(width: 620, height: 420)
+            controller.attach(window, legacyFrame: "SwiftTerm.workspace.v1", expanded: expanded)
+            controller.position(presentation, expanded: expanded)
         }
     }
 }

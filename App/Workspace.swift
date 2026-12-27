@@ -36,14 +36,21 @@ struct Shell: Codable, Identifiable, Equatable, NHTerminalOverrides {
     var unavailableHost: String?
     var folder = NSHomeDirectory()
     var executable = getpwuid(getuid()).map { String(cString: $0.pointee.pw_shell) } ?? "/bin/zsh"
-    var integration: Bool? = true
-    var notifications: Bool? = false
+    var integration: Bool? =
+        UserDefaults.standard.object(forKey: "terminalDefaultIntegration") as? Bool ?? true
+    var notifications: Bool? = UserDefaults.standard.bool(forKey: "terminalDefaultNotifications")
     var startupCommand: String?
     var bookmark: Data?
-    var title: String { name ?? unavailableHost ?? remote?.destination ?? (executable as NSString).lastPathComponent }
+    var title: String {
+        name ?? unavailableHost ?? remote?.destination ?? (executable as NSString).lastPathComponent
+    }
 }
 
 extension Shell: ShellConfiguration {
+    var launchLocation: NHTerminalLocation {
+        NHTerminalLocation(host: remote?.id, folder: folder, shell: executable)
+    }
+
     var recordDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Neural Harmonics/SwiftTerm/Sessions")
@@ -53,7 +60,8 @@ extension Shell: ShellConfiguration {
         remote.map { DirectSSH(destination: $0.destination, directory: folder, shell: executable) }
     }
     func didObserve(_ id: UUID, _ activity: ShellActivity) {
-        guard !NSApp.isActive, notifications == true, let command = activity.id, let exit = activity.code,
+        guard !NSApp.isActive, notifications == true, let command = activity.id,
+            let exit = activity.code,
             (activity.elapsed ?? 0) > 10, Bundle.main.bundleIdentifier == "org.neuralharmonics.SwiftTerm"
         else { return }
         let content = UNMutableNotificationContent()
@@ -64,13 +72,16 @@ extension Shell: ShellConfiguration {
     }
 
     func validateDirectory() async throws -> String {
-        guard unavailableHost == nil else { throw RemoteFailure("Reconnect this SSH host in Settings.") }
+        guard unavailableHost == nil else {
+            throw RemoteFailure("Reconnect this SSH host in Settings.")
+        }
         if let directSSH {
             _ = try directSSH.arguments(command: startupCommand)
             return NSHomeDirectory()
         } else {
             var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory), isDirectory.boolValue
+            guard FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory),
+                isDirectory.boolValue
             else {
                 throw RemoteFailure("The starting directory is unavailable.")
             }
@@ -109,7 +120,9 @@ struct SavedWorkspace: Codable {
         if let catalog {
             guard (try? ThemeCollection.address(catalog.source.repository)) != nil,
                 !catalog.entries.isEmpty, catalog.entries.count <= 10_000,
-                catalog.entries.allSatisfy({ $0.key == $0.value.palette.id && $0.value.palette.ansi.count == 16 })
+                catalog.entries.allSatisfy({
+                    $0.key == $0.value.palette.id && $0.value.palette.ansi.count == 16
+                })
             else { return false }
         }
         let ids = layouts.flatMap { $0.tree.terminals }
@@ -122,11 +135,14 @@ struct SavedWorkspace: Codable {
                     && (shell.pointsOverride.map { (8...48).contains($0) } ?? true)
                     && (shell.scrollbackOverride.map { (1...100_000).contains($0) } ?? true)
             }),
-            profiles.allSatisfy({ (8...72).contains($0.points) && (1...100_000).contains($0.scrollback) }),
+            profiles.allSatisfy({ (8...72).contains($0.points) && (1...100_000).contains($0.scrollback) }
+            ),
             Set(palettes.map(\.id)).count == palettes.count, imported.allSatisfy({ $0.ansi.count == 16 }),
             Set(layouts.map(\.id)).count == layouts.count,
             Set(ids) == Set(shells.keys), ids.count == shells.count,
-            shells.allSatisfy({ $0.key == $0.value.id && !$0.value.folder.isEmpty && $0.value.remote?.valid != false })
+            shells.allSatisfy({
+                $0.key == $0.value.id && !$0.value.folder.isEmpty && $0.value.remote?.valid != false
+            })
         else { return false }
         for item in layouts {
             let children = Set(item.tree.terminals)
@@ -157,11 +173,16 @@ struct SavedWorkspace: Codable {
     }
 
     func style(_ id: UUID) -> PaneStyle {
-        let state = layouts.first { $0.tree.terminals.contains(id) }?.state(id) ?? TerminalPaneState(terminal: id)
-        var profile = profiles.first { $0.id == (state.profile ?? shells[id]?.defaultProfile) } ?? profiles[0]
-        if state.profile == nil, let shell = shells[id] { profile = shell.applyingOverrides(to: profile) }
+        let state =
+            layouts.first { $0.tree.terminals.contains(id) }?.state(id) ?? TerminalPaneState(terminal: id)
+        var profile =
+            profiles.first { $0.id == (state.profile ?? shells[id]?.defaultProfile) } ?? profiles[0]
+        if state.profile == nil, let shell = shells[id] {
+            profile = shell.applyingOverrides(to: profile)
+        }
         profile.points = min(48, max(8, profile.points + state.zoom))
-        return PaneStyle(profile: profile, palette: palettes.first { $0.id == profile.theme } ?? .midnight)
+        return PaneStyle(
+            profile: profile, palette: palettes.first { $0.id == profile.theme } ?? .midnight)
     }
 }
 
@@ -175,7 +196,7 @@ struct SavedWorkspace: Codable {
     }
     private(set) var drawer: NHDrawerService?
     @Published var profileToEdit: UUID?
-    @Published var editor: Shell?
+    var editorWindow: NSWindow?
     // A rapid detach/dock can be coalesced into one SwiftUI update. Recreate the
     // drawer mount when its NSView was moved, retaining each pane's emulator.
     @Published var drawerMount = UUID()
@@ -218,7 +239,8 @@ struct SavedWorkspace: Codable {
 
     func confirmation(_ action: Confirmation.Action, for id: UUID) -> Confirmation? {
         guard let shell = saved.shells[id], let runtime = runtimes[id] else { return nil }
-        return Confirmation(action: action, shell: shell, lease: runtime.link.lease, record: shell.terminalRecord)
+        return Confirmation(
+            action: action, shell: shell, lease: runtime.link.lease, record: shell.terminalRecord)
     }
 
     func request(_ action: Confirmation.Action, for id: UUID) {
@@ -235,7 +257,8 @@ struct SavedWorkspace: Codable {
 
     convenience init(createInitialShell: Bool = false) {
         self.init(
-            file: Shell().recordDirectory.deletingLastPathComponent().appendingPathComponent("workspace.json"),
+            file: Shell().recordDirectory.deletingLastPathComponent().appendingPathComponent(
+                "workspace.json"),
             createInitialShell: createInitialShell)
     }
 
@@ -300,7 +323,8 @@ struct SavedWorkspace: Codable {
     func remember(_ host: SSHHost) throws {
         var next = saved
         next.hosts = next.availableHosts.filter { $0.destination != host.destination } + [host]
-        for (id, shell) in saved.shells where shell.unavailableHost == host.destination || shell.remote?.id == host.id {
+        for (id, shell) in saved.shells
+        where shell.unavailableHost == host.destination || shell.remote?.id == host.id {
             next.shells[id]?.remote = host
             next.shells[id]?.unavailableHost = nil
         }
@@ -320,12 +344,15 @@ struct SavedWorkspace: Codable {
 
     func delete(_ shell: Shell) throws {
         guard saved.shells[shell.id] == shell, shell.terminalRecord == nil,
+            !(runtimes[shell.id]?.task != nil && runtimes[shell.id]?.link.status == "Starting"),
             let owner = saved.layouts.first(where: { $0.tree.terminals.contains(shell.id) }),
             windows[owner.id] == nil
         else { throw RemoteFailure("End the shell and dock its layout before deleting it.") }
         var next = saved
         var layouts = next.layouts
-        if let index = layouts.firstIndex(where: { $0.id == owner.id }), !layouts[index].remove(shell.id) {
+        if let index = layouts.firstIndex(where: { $0.id == owner.id }),
+            !layouts[index].remove(shell.id)
+        {
             layouts.remove(at: index)
         }
         next.shells[shell.id] = nil
@@ -338,14 +365,43 @@ struct SavedWorkspace: Codable {
         old?.link.disconnect()
     }
 
-    func saveShell(_ shell: Shell, original: Shell?) throws {
+    func matchingShell(_ draft: Shell) -> Shell? {
+        saved.layouts.lazy.flatMap { $0.tree.terminals }.compactMap { self.saved.shells[$0] }.first {
+            $0.id != draft.id && $0.unavailableHost == nil && $0.launchLocation == draft.launchLocation
+        }
+    }
+
+    func finishEditing(_ shell: Shell, original: Shell?, existing: Bool, group: NHDrawerTabID?) throws {
+        let resource = NHDrawerResourceID("terminal", shell.id)
+        if let host = shell.remote, !saved.availableHosts.contains(host) { throw NHDrawerError.stale }
+        if original == nil, let group {
+            try drawer?.reload()
+            guard drawer?.state.tabs.contains(where: { $0.id == group && $0.isGroup }) == true else {
+                throw NHDrawerError.unavailable
+            }
+        }
+        if existing {
+            guard saved.shells[shell.id] == shell else { throw NHDrawerError.stale }
+        } else {
+            try saveShell(shell, original: original, navigate: false)
+        }
+        guard original == nil else { return }
+        if let group {
+            try drawer?.linkResource(resource, to: group)
+            drawer?.selectTab(group)
+        }
+        if existing { try open(resource) } else { drawer?.open(resource) }
+    }
+
+    func saveShell(_ shell: Shell, original: Shell?, navigate: Bool = true) throws {
         if saved.shells[shell.id] == shell {
             // Retrying a group link after the library save must reuse its original shell.
             try drawer?.reload()
             try drawer?.reconcile(resources)
             return
         }
-        guard saved.shells[shell.id] == original else { throw NHDrawerError.stale }
+        guard saved.shells[shell.id] == original, original == nil || original?.remote == shell.remote
+        else { throw NHDrawerError.stale }
         var next = saved
         if original == nil {
             next.others = saved.layouts
@@ -356,7 +412,7 @@ struct SavedWorkspace: Codable {
         try publish(next)
         if original == nil {
             runtimes[shell.id] = PaneRuntime()
-            drawer?.open(.init("terminal", shell.id))
+            if navigate { drawer?.open(.init("terminal", shell.id)) }
         }
     }
 
@@ -369,7 +425,30 @@ struct SavedWorkspace: Codable {
             link.resize(view)
             return
         }
+        connect(id, runtime)
+    }
+
+    func startInBackground(_ shell: Shell) {
+        let id = shell.id
+        guard saved.shells[id] == shell, shell.remote == nil, shell.unavailableHost == nil,
+            shell.terminalRecord == nil, let current = runtimes[id], !current.link.hasControl
+        else { return }
+        if current.task != nil {
+            guard current.link.status.hasPrefix("Finished") || current.link.status == "Error" else { return }
+            replace(id)
+        }
+        guard let runtime = runtimes[id] else { return }
+        let style = saved.style(id)
+        ShellSurface(
+            link: runtime.link, points: style.profile.points, zoom: { _ in }, close: {},
+            runtime: runtime, style: style
+        ).prepareView()
+        connect(id, runtime, freshOnly: true)
+    }
+
+    private func connect(_ id: UUID, _ runtime: PaneRuntime, freshOnly: Bool = false) {
         guard let shell = saved.shells[id] else { return }
+        let link = runtime.link
         guard shell.unavailableHost == nil else {
             link.issue = "Reconnect this SSH host in Settings."
             link.status = "Disconnected"
@@ -382,7 +461,15 @@ struct SavedWorkspace: Codable {
                 self?.remove(id)
             }
         }
-        runtime.task = Task { await link.connect(shell) }
+        runtime.task = Task { [weak self] in
+            await link.connect(shell, freshOnly: freshOnly)
+            if freshOnly {
+                do { try await link.waitForControl() } catch {
+                    if !Task.isCancelled { self?.issue = error.localizedDescription }
+                }
+                self?.objectWillChange.send()
+            }
+        }
     }
 
     func replace(_ id: UUID) {
@@ -424,6 +511,7 @@ struct SavedWorkspace: Codable {
         // Ending a process never deletes a saved configuration or its membership.
         runtimes[id]?.link.disconnect()
         runtimes[id]?.link.status = "Finished"
+        objectWillChange.send()
     }
 
     func split(beside id: UUID, right: Bool, shell configured: Shell? = nil, profile: UUID? = nil) {
@@ -432,7 +520,9 @@ struct SavedWorkspace: Codable {
         else { return }
         if configured == nil {
             shell.id = UUID()
-            if shell.remote == nil, let current = runtimes[id]?.link.activity.directory, current.hasPrefix("/") {
+            if shell.remote == nil, let current = runtimes[id]?.link.activity.directory,
+                current.hasPrefix("/")
+            {
                 shell.folder = current
                 shell.bookmark = nil
             }
@@ -441,7 +531,8 @@ struct SavedWorkspace: Codable {
         next.shells[shell.id] = shell
         next[layout: owner.id]?.insert(shell.id, beside: id, vertical: right)
         next[layout: owner.id]?.set(
-            TerminalPaneState(terminal: shell.id, profile: profile ?? owner.state(id).profile), for: shell.id)
+            TerminalPaneState(terminal: shell.id, profile: profile ?? owner.state(id).profile),
+            for: shell.id)
         saved = next
         if saved.shells[shell.id] != nil { runtimes[shell.id] = PaneRuntime() }
     }

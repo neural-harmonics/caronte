@@ -2,6 +2,7 @@ import Carbon
 import NHDrawer
 import NHTerminalUI
 import NHUI
+import NHWindows
 import SwiftTerm
 import SwiftUI
 import TerminalKit
@@ -65,6 +66,61 @@ import TerminalKit
     let a = workspace.active!
     wait("provider-free shell") { a.hasControl && a.promptReady }
     let firstSecret = workspace.saved.shells[first]!.terminalRecord!.secret
+    // The cross-app test keeps Virgy's approval panel open. Exercise editor
+    // key-window and resize gestures in the standalone desktop run only.
+    if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
+        workspace.editTerminal(workspace.saved.shells[first]!)
+        let editor = workspace.editorWindow!
+        wait("visible editor") { editor.isVisible && editor.contentView?.window === editor }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        let start = editor.frame
+        editor.setFrame(NSRect(x: start.minX + 8, y: start.minY, width: 760, height: 480), display: true)
+        // setFrame does not emit the end of a user resize. The placement policy
+        // deliberately ignores temporary programmatic sizes such as Zoom.
+        NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: editor)
+        let resized = editor.frame
+        func dragHeight(_ view: NSView) -> CGFloat? {
+            if view is NHWindowDragRegion.DragView { return view.bounds.height }
+            for child in view.subviews {
+                if let height = dragHeight(child) { return height }
+            }
+            return nil
+        }
+        let previousSize = UserDefaults.standard.string(forKey: "dragBarStyle")
+        for size in [NHDragBarStyle.standard, .mini, .standard] {
+            UserDefaults.standard.set(size.rawValue, forKey: "dragBarStyle")
+            wait("live header " + size.rawValue) {
+                guard let height = dragHeight(editor.contentView!) else { return false }
+                return abs(height - size.height) < 1
+            }
+            precondition(editor.frame == resized && a.hasControl)
+        }
+        UserDefaults.standard.set(previousSize, forKey: "dragBarStyle")
+        workspace.editTerminal()
+        precondition(workspace.editorWindow === editor && editor.frame == resized)
+        func closeUnchanged(_ window: NSWindow) {
+            // Never hang unattended if a focus change spuriously dirties the form.
+            let watchdog = Timer(timeInterval: 1, repeats: false) { _ in
+                MainActor.assumeIsolated {
+                    if NSApp.modalWindow != nil { NSApp.abortModal() }
+                }
+            }
+            RunLoop.main.add(watchdog, forMode: .common)
+            defer { watchdog.invalidate() }
+            window.performClose(nil)
+        }
+        closeUnchanged(editor)
+        wait("clean editor close") { workspace.editorWindow == nil }
+        precondition(workspace.saved.shells[first]?.terminalRecord?.secret == firstSecret)
+        workspace.editTerminal(workspace.saved.shells[first]!)
+        let reopened = workspace.editorWindow!
+        wait("reopened editor") { reopened.isVisible && reopened.contentView?.window === reopened }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        precondition(reopened !== editor && reopened.frame == resized, "Expected \(resized), restored \(reopened.frame)")
+        closeUnchanged(reopened)
+        wait("reopened editor closed") { workspace.editorWindow == nil }
+        print("PASS live Standard and Mini bars, editor move, resize, refocus, close and frame restoration")
+    }
     let runtime = workspace.runtimes[first]
     workspace.detach(providers)
     wait("detached owner") { runtime?.view?.window === workspace.terminalWindow && workspace.detached }
@@ -85,8 +141,7 @@ import TerminalKit
     wait("independent shell exit") { separate.terminalRecord == nil }
     workspace.terminalWindow?.performClose(nil)
     try workspace.delete(separate)
-    firstWindow.performClose(nil)
-    try workspace.open(.init("terminal", first))
+    try workspace.dock(.init("terminal", first))
     wait("docked owner") { !workspace.detached && runtime?.view?.window === window }
     precondition(workspace.runtimes[first] === runtime && a.hasControl)
     precondition(workspace.saved.shells[first]!.terminalRecord?.secret == firstSecret)
@@ -131,6 +186,49 @@ import TerminalKit
         wait(name + " approval") { agent.proposal != nil || !agent.running }
         guard let proposal = agent.proposal, proposal.operation.value == "echo isolated" else {
             fatalError(agent.status)
+        }
+        if name == "Claude", let folder = ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] {
+            let root = URL(fileURLWithPath: folder)
+            let foreign = root.appendingPathComponent("virgy")
+            try proposal.id.uuidString.write(
+                to: root.appendingPathComponent("caronte"), atomically: true, encoding: .utf8)
+            wait("live peer approval") { FileManager.default.fileExists(atPath: foreign.path) }
+            let other = UUID(uuidString: try String(contentsOf: foreign, encoding: .utf8))!
+            let before = a.receipt
+            agent.decide(other, .session)
+            precondition(other != proposal.id && agent.proposal?.id == proposal.id)
+            precondition(agent.permissions.isEmpty && before == a.receipt)
+            if let path = ProcessInfo.processInfo.environment["NH_APPROVAL_CAPTURE"] {
+                for link in [a, b] { try link.view?.setUseMetal(false) }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+                let content = window.contentView!
+                let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds)!
+                content.cacheDisplay(in: content.bounds, to: rep)
+                let context = NSGraphicsContext(bitmapImageRep: rep)!
+                for link in [a, b] {
+                    guard let terminal = link.view else { throw CocoaError(.fileReadUnknown) }
+                    let rect = terminal.convert(terminal.bounds, to: content)
+                    NSGraphicsContext.saveGraphicsState()
+                    NSGraphicsContext.current = context
+                    context.cgContext.saveGState()
+                    context.cgContext.translateBy(x: rect.minX, y: content.isFlipped ? content.bounds.height - rect.maxY : rect.minY)
+                    context.cgContext.clip(to: terminal.bounds)
+                    terminal.nativeBackgroundColor.setFill()
+                    terminal.bounds.fill()
+                    context.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
+                    terminal.draw(terminal.bounds)
+                    context.cgContext.endTransparencyLayer()
+                    context.cgContext.restoreGState()
+                    NSGraphicsContext.restoreGraphicsState()
+                }
+                let url = URL(fileURLWithPath: path).appendingPathComponent("caronte-approval.png")
+                try rep.representation(using: .png, properties: [:])!.write(to: url)
+            }
+            try Data().write(to: root.appendingPathComponent("caronte-checked"))
+            wait("live peer verified") {
+                FileManager.default.fileExists(atPath: root.appendingPathComponent("virgy-checked").path)
+            }
+            print("PASS Caronte rejected Virgy approval while both requests were pending")
         }
         agent.request = "Keep my draft while docking."
         workspace.detach(providers)
@@ -204,11 +302,34 @@ import TerminalKit
     workspace.issue = nil
     precondition(workspace.saved.shells[first]?.terminalRecord?.secret == firstSecret)
     print("PASS a stale confirmation cannot end a remounted shell")
-    for id in [second, first] {
-        let shell = workspace.saved.shells[id]!
-        workspace.execute(workspace.confirmation(.close, for: id)!)
-        wait("stop") { shell.terminalRecord == nil }
+    let delegate = CaronteDelegate()
+    workspace.saved.shelf = true
+    wait("shelf") { workspace.runtimes[first]?.view?.window == nil }
+    let background = Shell(name: "Background", folder: home, executable: "/bin/bash")
+    try workspace.saveShell(background, original: nil)
+    workspace.saved.shelf = true
+    workspace.startInBackground(background)
+    workspace.startInBackground(background)
+    let hidden = workspace.runtimes[background.id]!
+    wait("background prompt") { hidden.link.hasControl && hidden.link.promptReady }
+    precondition(hidden.view?.window == nil && workspace.saved.shelf == true)
+    let identity = background.terminalRecord!.secret
+    try workspace.open(.init("terminal", background.id))
+    wait("foreground mount") { hidden.view?.window === window }
+    precondition(background.terminalRecord?.secret == identity && workspace.runtimes[background.id] === hidden)
+    print("PASS repeated background Start and Open preserve one runtime, emulator and shell")
+    let requests = [second, first, background.id].map { workspace.confirmation(.close, for: $0)! }
+    var answer: Bool?
+    func choose(_ choice: NSApplication.ModalResponse) -> NSApplication.TerminateReply {
+        delegate.resolve(choice, workspace: workspace, requests: requests) { answer = $0 }
     }
+    precondition(choose(.alertThirdButtonReturn) == .terminateCancel)
+    precondition(choose(.alertFirstButtonReturn) == .terminateNow)
+    precondition(answer == nil && requests.allSatisfy { workspace.currentLink(for: $0)?.hasControl == true })
+    precondition(choose(.alertSecondButtonReturn) == .terminateLater)
+    wait("quit reply") { answer != nil }
+    precondition(answer == true && requests.allSatisfy { $0.shell.terminalRecord == nil })
+    print("PASS Cancel and Keep Running preserve all shells, End Sessions awaits all exits")
     window.close()
     print("PASS same session after remount and explicit stop")
 }
@@ -267,7 +388,29 @@ import TerminalKit
     let unchanged = try Data(contentsOf: source)
     precondition(unchanged == bytes)
     let newShell = Shell(name: "Dev", folder: root.path)
-    try again.saveShell(newShell, original: nil)
+    try again.finishEditing(newShell, original: nil, existing: false, group: a)
+    let another = Shell(name: "Another", folder: root.path, startupCommand: "echo different")
+    precondition(again.matchingShell(another) == newShell)
+    let stable = again.runtimes[newShell.id]
+    again.drawer!.selectTab(b)
+    try again.finishEditing(newShell, original: nil, existing: true, group: a)
+    try again.finishEditing(newShell, original: nil, existing: false, group: a)
+    let key = NHDrawerResourceID("terminal", newShell.id)
+    precondition(again.drawer!.state.tabs.first { $0.id == a }!.members == [ref, key])
+    precondition(again.drawer!.state.tabs.first { $0.id == b }!.members == [ref])
+    var changed = newShell
+    changed.name = "Updated"
+    try again.finishEditing(changed, original: newShell, existing: false, group: nil)
+    do {
+        var stale = newShell
+        stale.name = "Stale"
+        try again.saveShell(stale, original: newShell)
+        preconditionFailure("Stale editor overwrote saved changes")
+    } catch { precondition(again.saved.shells[newShell.id] == changed) }
+    precondition(again.runtimes[newShell.id] === stable)
+    precondition(Workspace(file: source).saved.shells[newShell.id] == changed)
+    try again.saveShell(newShell, original: changed)
+    print("PASS duplicate with a different startup command, original group, retry, stale edit and relaunch")
     do {
         try firstLoad.saveShell(Shell(), original: nil)
         preconditionFailure("Stale library write succeeded")
@@ -285,6 +428,13 @@ import TerminalKit
         again.saved.availableHosts.isEmpty && again.saved.shells[second.id]?.unavailableHost == host.destination)
     try again.remember(host)
     precondition(again.saved.shells[second.id] == second && again.saved.availableHosts == [host])
+    let shelf = Drawer(workspace: again, service: again.drawer!)
+    for query in ["fixture", "/srv", "Servers", "Server"] {
+        again.drawer!.search(query)
+        precondition(shelf.results.contains(ref))
+    }
+    precondition(shelf.results.first == ref)
+    again.drawer!.search("")
     try again.delete(newShell)
     precondition(again.saved.layouts.count == 1 && again.saved.shells[newShell.id] == nil)
     if let path = ProcessInfo.processInfo.environment["CARONTE_CAPTURE_DIR"] {
@@ -311,13 +461,15 @@ import TerminalKit
     let providers = Providers()
     let directory = URL(fileURLWithPath: path)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    func render<V: View>(_ view: V, _ name: String) throws {
+    func render<V: View>(_ view: V, _ name: String, width: CGFloat = 990, height: CGFloat = 630) throws {
         let content = NSHostingView(rootView: view.environmentObject(providers))
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 990, height: 630),
+            contentRect: NSRect(x: 0, y: 0, width: width, height: height),
             styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = content
         window.orderFront(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        window.setContentSize(CGSize(width: width, height: height))
         content.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(1.2))
@@ -359,13 +511,33 @@ import TerminalKit
         try data.write(to: directory.appendingPathComponent(name + ".png"))
         window.orderOut(nil)
     }
+    let comparison = Workspace(
+        file: URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("comparison/workspace.json"))
+    for name in ["Development", "Monitoring", "Research"].reversed() {
+        try comparison.saveShell(Shell(name: name, folder: "/Projects/" + name, executable: "/bin/bash"), original: nil)
+    }
+    comparison.saved.shelf = true
+    UserDefaults.standard.set("Graphite", forKey: "theme")
+    UserDefaults.standard.set("Dark", forKey: "mode")
+    UserDefaults.standard.set("Dark", forKey: "surfaceTreatment")
     for size in NHDragBarStyle.allCases {
         UserDefaults.standard.set(size.rawValue, forKey: "dragBarStyle")
-        try render(Drawer(workspace: workspace, service: workspace.drawer!), "drawer-" + size.rawValue)
+        for layout in NHDrawerPresentation.allCases {
+            UserDefaults.standard.set(layout.rawValue, forKey: "drawerPresentation")
+            let side = layout == .left || layout == .right
+            try render(
+                Drawer(workspace: comparison, service: comparison.drawer!).environment(\.colorScheme, .dark),
+                "drawer-" + size.rawValue + "-" + layout.rawValue, width: side ? 620 : 1040, height: side ? 880 : 620)
+        }
+        UserDefaults.standard.set("Center", forKey: "drawerPresentation")
         try render(
             TerminalEditor(workspace: workspace, initial: Shell(name: "Development", folder: "~/Projects")),
             "setup-" + size.rawValue)
-        try render(Preferences().environmentObject(workspace), "settings-" + size.rawValue)
+        try render(Drawer(workspace: workspace, service: workspace.drawer!), "groups-" + size.rawValue)
+        try render(
+            NHSettingsWindow(title: "Settings", identity: "fixture.settings") {
+                Preferences().environmentObject(workspace)
+            }, "settings-" + size.rawValue)
     }
 }
 

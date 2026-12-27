@@ -1,5 +1,6 @@
 import NHDrawer
 import NHTerminalUI
+import NHWindows
 import SwiftUI
 import TerminalKit
 
@@ -45,7 +46,7 @@ import TerminalKit
             CommandGroup(replacing: .newItem) {
                 Button("New Terminal…") {
                     workspace.controller.show()
-                    workspace.editor = Shell()
+                    workspace.editTerminal()
                 }
                 .keyboardShortcut("n").disabled(workspace.loadFailed)
                 Button("Open SSH Shell…") {
@@ -57,23 +58,30 @@ import TerminalKit
                 Button("Show/Hide Drawer") { workspace.controller.toggle() }
                 Button("Previous Tab") { workspace.drawer?.cycle(previous: true) }.keyboardShortcut(
                     "[", modifiers: [.command, .shift])
-                Button("Next Tab") { workspace.drawer?.cycle() }.keyboardShortcut("]", modifiers: [.command, .shift])
+                Button("Next Tab") { workspace.drawer?.cycle() }.keyboardShortcut(
+                    "]", modifiers: [.command, .shift])
             }
             CommandMenu("Terminal") {
                 Button("Split Right") {
-                    if let focus = workspace.commandLayout?.focus { workspace.split(beside: focus, right: true) }
+                    if let focus = workspace.commandLayout?.focus {
+                        workspace.split(beside: focus, right: true)
+                    }
                 }.keyboardShortcut("d")
                 Button("Split Down") {
-                    if let focus = workspace.commandLayout?.focus { workspace.split(beside: focus, right: false) }
+                    if let focus = workspace.commandLayout?.focus {
+                        workspace.split(beside: focus, right: false)
+                    }
                 }.keyboardShortcut("d", modifiers: [.command, .shift])
                 Button("End Pane…") {
                     if let focus = workspace.commandLayout?.focus { workspace.request(.close, for: focus) }
                 }.keyboardShortcut("w", modifiers: [.command, .shift])
                 Divider()
                 Button("Find…") { workspace.active?.finder.open() }.keyboardShortcut("f")
-                Button("Find Next") { workspace.active?.finder.navigate(previous: false) }.keyboardShortcut("g")
-                Button("Find Previous") { workspace.active?.finder.navigate(previous: true) }.keyboardShortcut(
-                    "g", modifiers: [.command, .shift])
+                Button("Find Next") { workspace.active?.finder.navigate(previous: false) }.keyboardShortcut(
+                    "g")
+                Button("Find Previous") { workspace.active?.finder.navigate(previous: true) }
+                    .keyboardShortcut(
+                        "g", modifiers: [.command, .shift])
                 Divider()
                 Button("Terminal Agent") { workspace.active?.toggleAgent() }.keyboardShortcut("i")
                 Button("Explain Screen") { workspace.active?.explain(nil) }
@@ -83,7 +91,7 @@ import TerminalKit
             Button("Show/Hide Drawer") { workspace.controller.toggle() }
             Button("New Terminal…") {
                 workspace.controller.show()
-                workspace.editor = Shell()
+                workspace.editTerminal()
             }
             .disabled(workspace.loadFailed)
             SettingsLink { Text("Settings…") }
@@ -91,7 +99,9 @@ import TerminalKit
             Button("Quit Caronte") { NSApp.terminate(nil) }
         }
         Settings {
-            Preferences().environmentObject(workspace).environmentObject(providers).preferredColorScheme(scheme)
+            NHSettingsWindow(title: "Settings", identity: "Caronte.settings") {
+                Preferences().environmentObject(workspace).environmentObject(providers)
+            }.preferredColorScheme(scheme)
         }
     }
 }
@@ -111,7 +121,8 @@ struct WorkspaceView: View {
                 ContentUnavailableView(
                     "Workspace unavailable", systemImage: "exclamationmark.triangle",
                     description: Text(
-                        "Recover workspace.json in Application Support/Neural Harmonics/SwiftTerm and reopen Caronte."))
+                        "Recover workspace.json in Application Support/Neural Harmonics/SwiftTerm and reopen Caronte."
+                    ))
             } else {
                 branch(layout.tree)
             }
@@ -146,7 +157,8 @@ struct WorkspaceView: View {
                                     }
                                 }
                             }.padding()
-                        }.frame(width: 466, height: min(480, 180 * ceil(Double(layout.tree.terminals.count) / 2)))
+                        }.frame(
+                            width: 466, height: min(480, 180 * ceil(Double(layout.tree.terminals.count) / 2)))
                     }
                 Button("SSH", systemImage: "network") {
                     workspace.controller.show()
@@ -165,7 +177,8 @@ struct WorkspaceView: View {
         .alert(
             item: Binding<Workspace.Confirmation?>(
                 get: {
-                    guard let action = workspace.confirm, layout.tree.terminals.contains(action.shell.id) else {
+                    guard let action = workspace.confirm, layout.tree.terminals.contains(action.shell.id)
+                    else {
                         return nil
                     }
                     return action
@@ -178,12 +191,17 @@ struct WorkspaceView: View {
             }
             return Alert(
                 title: Text(restart ? "Restart this shell?" : "End this shell?"),
-                message: Text("Running work in this pane will end. Close the window to leave the shell running."),
-                primaryButton: .destructive(Text(restart ? "Restart" : "End Shell")) { workspace.execute(action) },
+                message: Text(
+                    "Running work in this pane will end. Close the window to leave the shell running."),
+                primaryButton: .destructive(Text(restart ? "Restart" : "End Shell")) {
+                    workspace.execute(action)
+                },
                 secondaryButton: .cancel())
         }
         .alert(
-            "Terminal", isPresented: Binding(get: { workspace.issue != nil }, set: { if !$0 { workspace.issue = nil } })
+            "Terminal",
+            isPresented: Binding(
+                get: { workspace.issue != nil }, set: { if !$0 { workspace.issue = nil } })
         ) {
             Button("OK") { workspace.issue = nil }
         } message: {

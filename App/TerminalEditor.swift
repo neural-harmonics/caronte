@@ -8,19 +8,26 @@ import UserNotifications
 
 struct TerminalEditor: View {
     @ObservedObject var workspace: Workspace
-    @Environment(\.dismiss) private var dismiss
+    private let request: NHEditorCloseRequest?
+    @AppStorage("appearance") private var mode = "System"
     @StateObject private var picker = NHFolderPickerModel()
+    @State private var initial: Shell
     @State private var draft: Shell
     @State private var original: Shell?
     @State private var duplicate: Shell?
+    @State private var origin: NHDrawerTabID?
     @State private var problem = ""
     @State private var busy = false
     @FocusState private var nameFocused: Bool
     private var appearance = NHAppearanceSettings()
 
-    init(workspace: Workspace, initial: Shell) {
+    init(workspace: Workspace, initial: Shell, request: NHEditorCloseRequest? = nil) {
+        self.request = request
         self.workspace = workspace
+        _initial = State(initialValue: initial)
         _draft = State(initialValue: initial)
+        let selected = workspace.drawer?.state.selectedTab
+        _origin = State(initialValue: selected?.isGroup == true ? selected?.id : nil)
         _original = State(initialValue: workspace.saved.shells[initial.id])
     }
 
@@ -31,7 +38,9 @@ struct TerminalEditor: View {
     }
 
     private var profile: TerminalProfile {
-        let base = workspace.saved.profiles.first { $0.id == draft.defaultProfile } ?? workspace.saved.profiles[0]
+        let base =
+            workspace.saved.profiles.first { $0.id == draft.defaultProfile }
+            ?? workspace.saved.profiles[0]
         return draft.applyingOverrides(to: base)
     }
 
@@ -50,9 +59,14 @@ struct TerminalEditor: View {
     private var fields: some View {
         VStack(alignment: .leading, spacing: 10) {
             NHTerminalSessionFields(
-                name: Binding(get: { draft.name ?? "" }, set: { draft.name = $0 }),
-                prompt: draft.title, hosts: hosts.map { NHSessionHost(id: $0.id, destination: $0.destination) },
-                hostID: Binding(get: { draft.remote?.id }, set: { id in draft.remote = hosts.first { $0.id == id } }),
+                // AppKit can commit an untouched empty field when focus leaves it.
+                name: Binding(get: { draft.name ?? "" }, set: { value in
+                    if value != (draft.name ?? "") { draft.name = value.isEmpty ? nil : value }
+                }),
+                prompt: draft.title,
+                hosts: hosts.map { NHSessionHost(id: $0.id, destination: $0.destination) },
+                hostID: Binding(
+                    get: { draft.remote?.id }, set: { id in draft.remote = hosts.first { $0.id == id } }),
                 folder: $draft.folder, shell: $draft.executable, startupCommand: $draft.startupCommand,
                 creating: original == nil, nameFocused: $nameFocused
             ) {
@@ -62,7 +76,8 @@ struct TerminalEditor: View {
             HStack {
                 Text("Appearance").font(.headline)
                 Spacer()
-                Button("Reset All to Profile") { draft.resetAppearance() }.disabled(!draft.hasAppearanceOverrides)
+                Button("Reset All to Profile") { draft.resetAppearance() }.disabled(
+                    !draft.hasAppearanceOverrides)
             }
             NHSetupFormRow(title: "Color", labelWidth: 126) {
                 NHResourceSwatches(
@@ -84,10 +99,13 @@ struct TerminalEditor: View {
             }
             Divider()
             if draft.remote == nil {
-                NHTerminalIntegrationFields(tracking: $draft.integration, notifications: $draft.notifications)
+                NHTerminalIntegrationFields(
+                    tracking: $draft.integration, notifications: $draft.notifications)
             } else {
-                Text("Direct SSH uses your Mac’s OpenSSH configuration. Local command tracking is unavailable.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "Direct SSH uses your Mac’s OpenSSH configuration. Local command tracking is unavailable."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -101,37 +119,53 @@ struct TerminalEditor: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
             } else if picker.active {
                 NHFolderPicker(picker: picker, palette: appearance.palette)
-                    .onExitCommand { if picker.missing != nil { picker.cancelCreation() } else { picker.dismiss() } }
+                    .onExitCommand {
+                        if picker.missing != nil { picker.cancelCreation() } else { picker.dismiss() }
+                    }
             } else {
                 HStack {
-                    Label(original == nil ? "New Terminal" : "Edit Terminal", systemImage: "terminal").font(.headline)
+                    Label(original == nil ? "New Terminal" : "Edit Terminal", systemImage: "terminal").font(
+                        .headline)
                     Spacer()
-                }.modifier(NHBarHeight()).background(NHWindowDragRegion())
+                    NHWindowActions(window: workspace.editorWindow)
+                }.nhDragBar(inset: 18).padding([.top, .horizontal], -18)
                 GeometryReader { geometry in
-                    NHTerminalEditorFields(width: geometry.size.width, busy: busy, preview: preview) { fields }
+                    NHTerminalEditorFields(width: geometry.size.width + 36, busy: busy, preview: preview) {
+                        fields
+                    }
                 }
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
                 HStack {
                     Spacer()
-                    Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                    Button(original == nil ? "Create and open" : "Save") { submit() }.keyboardShortcut(.defaultAction)
+                    Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                    Button(original == nil ? "Create and open" : "Save") { submit() }.keyboardShortcut(
+                        .defaultAction)
                 }.disabled(busy)
             }
-        }.onAppear { nameFocused = true }.padding(18).frame(
-            minWidth: 560, idealWidth: 950, minHeight: 420, idealHeight: 550
-        )
-        .background(NHMaterialSurface(shape: Rectangle())).interactiveDismissDisabled(busy)
-        .alert(
-            "A matching terminal already exists",
-            isPresented: Binding(
-                get: { duplicate != nil },
-                set: { if !$0 { duplicate = nil } }), presenting: duplicate
-        ) { existing in
-            Button("Use existing") { finish(existing, existing: true) }
-            Button("Create another") { finish(draft, existing: false) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text($0.title)
+        }.onAppear {
+            request?.handler = cancel
+            nameFocused = true
+        }.onDisappear { request?.handler = nil }
+            .preferredColorScheme(mode == "System" ? nil : mode == "Light" ? .light : .dark)
+            .padding(18).frame(
+                minWidth: 560, idealWidth: 950, minHeight: 420, idealHeight: 550
+            )
+            .background(NHMaterialSurface(shape: Rectangle())).interactiveDismissDisabled(
+                busy || draft != initial
+            )
+            .nhDuplicateTerminal(
+                $duplicate, title: { $0.title },
+                use: { finish($0, existing: true) }, create: { finish(draft, existing: false) })
+    }
+
+    private func dismiss() { workspace.editorWindow?.close() }
+
+    private func cancel() {
+        guard !busy else { return }
+        if picker.active {
+            picker.dismiss()
+        } else {
+            NHEditorCloseRequest.resolve(dirty: draft != initial, save: submit, discard: dismiss)
         }
     }
 
@@ -151,7 +185,8 @@ struct TerminalEditor: View {
                     draft.notifications = false
                 } else if draft.folder != original?.folder {
                     draft.folder = try await browser.validate(draft.folder)
-                    draft.bookmark = draft.remote == nil ? try URL(fileURLWithPath: draft.folder).bookmarkData() : nil
+                    draft.bookmark =
+                        draft.remote == nil ? try URL(fileURLWithPath: draft.folder).bookmarkData() : nil
                 }
                 if draft.remote == nil {
                     if draft.executable.isEmpty { draft.executable = Shell().executable }
@@ -159,13 +194,7 @@ struct TerminalEditor: View {
                         FileManager.default.isExecutableFile(atPath: draft.executable)
                     else { throw RemoteFailure("Choose an executable shell.") }
                 }
-                if original == nil,
-                    let match = workspace.saved.shells.values.first(where: {
-                        $0.id != draft.id && $0.unavailableHost == nil && $0.folder == draft.folder
-                            && $0.remote?.id == draft.remote?.id && $0.executable == draft.executable
-                            && $0.startupCommand == draft.startupCommand
-                    })
-                {
+                if original == nil, let match = workspace.matchingShell(draft) {
                     duplicate = match
                 } else {
                     finish(draft, existing: false)
@@ -176,20 +205,14 @@ struct TerminalEditor: View {
 
     private func finish(_ shell: Shell, existing: Bool) {
         do {
-            let resource = NHDrawerResourceID("terminal", shell.id)
-            if existing {
-                guard workspace.saved.shells[shell.id] == shell else { throw NHDrawerError.stale }
-                try workspace.open(resource)
-            } else {
-                try workspace.saveShell(shell, original: original)
-            }
-            if original == nil, let drawer = workspace.drawer, drawer.state.selectedTab.isGroup {
-                try drawer.linkResource(resource, to: drawer.state.selection)
-            }
+            try workspace.finishEditing(shell, original: original, existing: existing, group: origin)
             if shell.notifications == true {
-                Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
+                Task {
+                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+                }
             }
             dismiss()
+            if original == nil { workspace.controller.show() }
         } catch { problem = error.localizedDescription }
     }
 }
