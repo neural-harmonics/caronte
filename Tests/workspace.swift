@@ -42,6 +42,22 @@ import SwiftTerm
     let firstSecret = workspace.saved.shells[first]!.terminalRecord!.secret
     a.view!.send(txt: "printf 'αβγ-%d\\n' 123\r")
     wait("unicode") { a.screenText.contains("αβγ-123") && a.promptReady }
+    let preview = NSHostingView(rootView: LivePanePreview(
+        record: workspace.saved.shells[first]!.terminalRecord!, style: workspace.saved.style(first)))
+    preview.frame = NSRect(x: 0, y: 0, width: 210, height: 115)
+    window.contentView!.addSubview(preview)
+    func previewContains(_ text: String, in view: NSView) -> Bool {
+        if let terminal = view as? TerminalView {
+            return String(decoding: terminal.getTerminal().getBufferAsData(), as: UTF8.self).contains(text)
+        }
+        return view.subviews.contains { previewContains(text, in: $0) }
+    }
+    wait("initial pane preview") { previewContains("αβγ-123", in: preview) }
+    a.view!.send(txt: "printf 'preview-%d\\n' 456\r")
+    wait("live pane preview") { previewContains("preview-456", in: preview) && a.promptReady }
+    preview.removeFromSuperview()
+    precondition(a.hasControl)
+    print("PASS live preview updated without taking control")
     a.finder.open()
     a.finder.update("αβγ-123")
     precondition(!a.finder.missing)

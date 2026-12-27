@@ -18,7 +18,7 @@ Closing the window leaves shells running. Use End Shell in the pane menu to stop
 
 ## Verify
 
-After the Debug build, run `sh Tests/workspace.sh`. It exercises the actual app module with temporary sessions, scripted providers and the embedded MCP server. Checks include corrupt workspace recovery, search, profile persistence, cross-pane approval isolation, remount and explicit shutdown.
+After the Debug build, run `sh Tests/workspace.sh`. It exercises the actual app module with temporary sessions, scripted providers and the embedded MCP server. Checks include corrupt workspace preservation, live read-only previews, search, profile persistence, cross-pane approval isolation, remount and explicit shutdown.
 
 Optional live checks require authenticated CLIs on PATH. Each asks the CLI to echo a disposable variable and read only that command’s result. They can use provider quota.
 
