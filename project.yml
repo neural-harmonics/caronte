@@ -8,6 +8,9 @@ options:
 settings:
   SWIFT_VERSION: "5.0"
   CODE_SIGN_IDENTITY: "-"
+packages:
+  NHUI:
+    path: ../nh-ui
 targets:
   CaronteApp:
     type: application
@@ -23,6 +26,16 @@ targets:
       GENERATE_INFOPLIST_FILE: YES
       INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
     dependencies:
+      - package: NHUI
+        product: NHUI
+      - package: NHUI
+        product: NHContentUI
+      - package: NHUI
+        product: NHDrawer
+      - package: NHUI
+        product: NHWindows
+      - package: NHUI
+        product: NHTerminalUI
       - package: TerminalKit
       - target: TerminalTools
         embed: false

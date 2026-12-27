@@ -7,23 +7,33 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0BD4A2B62C953BB6124492A1 /* NHTerminalUI in Frameworks */ = {isa = PBXBuildFile; productRef = 47058C0BC0EA07077D9C346D /* NHTerminalUI */; };
+		11413C2EB8943A3C6AD7E545 /* TerminalKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9720AC8B628477A7A02F6237 /* TerminalKit */; };
 		1F9E417BF16B2C4BDF248B58 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE49E4E86F674C21B180FF1 /* main.swift */; };
 		3E230209B4BF07C289CCF5D0 /* CaronteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B98D614BA442849C656402 /* CaronteApp.swift */; };
 		40EBCD6C0A1B417B72C07C7F /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = A9EDD1347F5FE90F0A797957 /* SwiftTerm */; };
 		44876D65B9DED2A41B188137 /* TerminalRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 576A70F2338D2E40BC340DA6 /* TerminalRuntime */; };
 		4B578831DB0BC1A903B1BA5D /* Pane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E55B926A0E08C0BF435695EE /* Pane.swift */; };
 		4BCF87226A6714FC9C1A9E0B /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7439EC69781DC9985BEC4D /* main.swift */; };
-		6049B407C852273B59920A4B /* TerminalKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9720AC8B628477A7A02F6237 /* TerminalKit */; };
+		6049B407C852273B59920A4B /* NHUI in Frameworks */ = {isa = PBXBuildFile; productRef = A122BAC961043A2421135E49 /* NHUI */; };
 		694BCA510D2EA69F6ED70562 /* TerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = 58D494733CD0F2B8D79232B1 /* TerminalCore */; };
 		7112A08ED86149DCA93B558C /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 007F35F02951136C4AF70E09 /* Workspace.swift */; };
 		738FE1801657856C51F99DF1 /* TerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = A4AC8CCCD0DC8E394E8E1F39 /* TerminalCore */; };
 		751F648F26C9F6C757BE0BB8 /* ShellIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE688E93F95B60C15AC9D4FC /* ShellIntegration.swift */; };
 		796FF35E821201E9E344F0EB /* TerminalRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 3F16B6CD27A9B8E2586A818D /* TerminalRuntime */; };
+		7CD7F1B5EC06C6CF1B99D52B /* Windows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B2680EFEBE4969C4A10401 /* Windows.swift */; };
+		860E3A1856617013FBB1E000 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC275EB0D8E832746259FED9 /* Library.swift */; };
 		8AD78CF44093BE5B74257DA2 /* RemoteTerminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FEDCDC96DFDBC1DFB0C003 /* RemoteTerminal.swift */; };
+		8CA33DA6BC14BEEC441B593E /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 687E584F81FD69F4384137E2 /* Shortcut.swift */; };
+		8D5DE0E117C24C362E6D3D59 /* NHDrawer in Frameworks */ = {isa = PBXBuildFile; productRef = EDD7862043F55EFF61769F11 /* NHDrawer */; };
 		A0B7F5BCD6AAF56E21FED608 /* TerminalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE22896474FD8591A2D982EB /* TerminalSession.swift */; };
 		B6B805735855F21750BF20D0 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F61D2B1F1DFE324AB018617 /* Settings.swift */; };
 		C7BC577A8F52C9CCB3BEE2F1 /* Providers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63F05F770BAC7327B7027ED /* Providers.swift */; };
+		D1B593FADA12C39D0E518474 /* TerminalEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EE6D471E084673379CF38DA /* TerminalEditor.swift */; };
 		D1B78863B9385D101B74694A /* TerminalPTY in Frameworks */ = {isa = PBXBuildFile; productRef = C6921424CAA412758465F568 /* TerminalPTY */; };
+		D226BBC8B56D09EC6EC99640 /* NHWindows in Frameworks */ = {isa = PBXBuildFile; productRef = A6CB862EE582772F11D45E27 /* NHWindows */; };
+		D324EC89BF0E3A34620B86E9 /* Drawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831017B08A98B7F66FD60097 /* Drawer.swift */; };
+		ED797FA64553352D0CDEF35C /* NHContentUI in Frameworks */ = {isa = PBXBuildFile; productRef = BBC384FF16E14D816D83C794 /* NHContentUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,12 +56,18 @@
 /* Begin PBXFileReference section */
 		007F35F02951136C4AF70E09 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
 		0F61D2B1F1DFE324AB018617 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		55B2680EFEBE4969C4A10401 /* Windows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Windows.swift; sourceTree = "<group>"; };
 		60FEDCDC96DFDBC1DFB0C003 /* RemoteTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminal.swift; sourceTree = "<group>"; };
+		687E584F81FD69F4384137E2 /* Shortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcut.swift; sourceTree = "<group>"; };
 		7A7439EC69781DC9985BEC4D /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		7EE6D471E084673379CF38DA /* TerminalEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalEditor.swift; sourceTree = "<group>"; };
 		8040D449565903A4EF28282E /* TerminalDaemon */ = {isa = PBXFileReference; includeInIndex = 0; path = TerminalDaemon; sourceTree = BUILT_PRODUCTS_DIR; };
+		831017B08A98B7F66FD60097 /* Drawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drawer.swift; sourceTree = "<group>"; };
 		8CE49E4E86F674C21B180FF1 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		A121C1A0CF2E884AF8BEEC46 /* TerminalTools */ = {isa = PBXFileReference; includeInIndex = 0; path = TerminalTools; sourceTree = BUILT_PRODUCTS_DIR; };
 		A63F05F770BAC7327B7027ED /* Providers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
+		A6E4451250390985C41D53AC /* nh-ui */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "nh-ui"; path = "../nh-ui"; sourceTree = SOURCE_ROOT; };
+		AC275EB0D8E832746259FED9 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
 		C7AE6C0CD628754364C95917 /* Caronte.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Caronte.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CB6087797761B286D5C128EA /* terminal-kit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "terminal-kit"; path = "../terminal-kit"; sourceTree = SOURCE_ROOT; };
 		CE688E93F95B60C15AC9D4FC /* ShellIntegration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellIntegration.swift; sourceTree = "<group>"; };
@@ -76,7 +92,12 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				6049B407C852273B59920A4B /* TerminalKit in Frameworks */,
+				6049B407C852273B59920A4B /* NHUI in Frameworks */,
+				ED797FA64553352D0CDEF35C /* NHContentUI in Frameworks */,
+				8D5DE0E117C24C362E6D3D59 /* NHDrawer in Frameworks */,
+				D226BBC8B56D09EC6EC99640 /* NHWindows in Frameworks */,
+				0BD4A2B62C953BB6124492A1 /* NHTerminalUI in Frameworks */,
+				11413C2EB8943A3C6AD7E545 /* TerminalKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,6 +146,7 @@
 		BE463954405BE6C969903418 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
+				A6E4451250390985C41D53AC /* nh-ui */,
 				CB6087797761B286D5C128EA /* terminal-kit */,
 			);
 			name = Packages;
@@ -134,9 +156,14 @@
 			isa = PBXGroup;
 			children = (
 				E7B98D614BA442849C656402 /* CaronteApp.swift */,
+				831017B08A98B7F66FD60097 /* Drawer.swift */,
+				AC275EB0D8E832746259FED9 /* Library.swift */,
 				E55B926A0E08C0BF435695EE /* Pane.swift */,
 				A63F05F770BAC7327B7027ED /* Providers.swift */,
 				0F61D2B1F1DFE324AB018617 /* Settings.swift */,
+				687E584F81FD69F4384137E2 /* Shortcut.swift */,
+				7EE6D471E084673379CF38DA /* TerminalEditor.swift */,
+				55B2680EFEBE4969C4A10401 /* Windows.swift */,
 				007F35F02951136C4AF70E09 /* Workspace.swift */,
 			);
 			path = App;
@@ -215,6 +242,11 @@
 			);
 			name = CaronteApp;
 			packageProductDependencies = (
+				A122BAC961043A2421135E49 /* NHUI */,
+				BBC384FF16E14D816D83C794 /* NHContentUI */,
+				EDD7862043F55EFF61769F11 /* NHDrawer */,
+				A6CB862EE582772F11D45E27 /* NHWindows */,
+				47058C0BC0EA07077D9C346D /* NHTerminalUI */,
 				9720AC8B628477A7A02F6237 /* TerminalKit */,
 			);
 			productName = CaronteApp;
@@ -243,6 +275,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				B64B1F37CE289D5CECC7B74E /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+				6DCC27C367488833A9BF03D5 /* XCLocalSwiftPackageReference "../nh-ui" */,
 				38A96E2288486ABE0A797E99 /* XCLocalSwiftPackageReference "../terminal-kit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -304,9 +337,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				3E230209B4BF07C289CCF5D0 /* CaronteApp.swift in Sources */,
+				D324EC89BF0E3A34620B86E9 /* Drawer.swift in Sources */,
+				860E3A1856617013FBB1E000 /* Library.swift in Sources */,
 				4B578831DB0BC1A903B1BA5D /* Pane.swift in Sources */,
 				C7BC577A8F52C9CCB3BEE2F1 /* Providers.swift in Sources */,
 				B6B805735855F21750BF20D0 /* Settings.swift in Sources */,
+				8CA33DA6BC14BEEC441B593E /* Shortcut.swift in Sources */,
+				D1B593FADA12C39D0E518474 /* TerminalEditor.swift in Sources */,
+				7CD7F1B5EC06C6CF1B99D52B /* Windows.swift in Sources */,
 				7112A08ED86149DCA93B558C /* Workspace.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -582,6 +620,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "../terminal-kit";
 		};
+		6DCC27C367488833A9BF03D5 /* XCLocalSwiftPackageReference "../nh-ui" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../nh-ui";
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -600,6 +642,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = TerminalRuntime;
 		};
+		47058C0BC0EA07077D9C346D /* NHTerminalUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NHTerminalUI;
+		};
 		576A70F2338D2E40BC340DA6 /* TerminalRuntime */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TerminalRuntime;
@@ -612,18 +658,34 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = TerminalKit;
 		};
+		A122BAC961043A2421135E49 /* NHUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NHUI;
+		};
 		A4AC8CCCD0DC8E394E8E1F39 /* TerminalCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TerminalCore;
+		};
+		A6CB862EE582772F11D45E27 /* NHWindows */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NHWindows;
 		};
 		A9EDD1347F5FE90F0A797957 /* SwiftTerm */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B64B1F37CE289D5CECC7B74E /* XCRemoteSwiftPackageReference "SwiftTerm" */;
 			productName = SwiftTerm;
 		};
+		BBC384FF16E14D816D83C794 /* NHContentUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NHContentUI;
+		};
 		C6921424CAA412758465F568 /* TerminalPTY */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TerminalPTY;
+		};
+		EDD7862043F55EFF61769F11 /* NHDrawer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NHDrawer;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

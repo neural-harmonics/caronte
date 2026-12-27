@@ -8,7 +8,9 @@ work=$(mktemp -d /private/tmp/swiftterm-check.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
 for name in TerminalDaemon TerminalTools; do ln -s "$mac/$name" "$work/$name"; done
 ln -s "$products/SwiftTerm_SwiftTerm.bundle" "$work/SwiftTerm_SwiftTerm.bundle"
-xcrun swiftc -I "$products" -Xlinker -rpath -Xlinker "$mac" "$mac/Caronte.debug.dylib" Tests/workspace.swift -o "$work/test"
+ln -s "$products/NeuralHarmonicsUI_NHContentUI.bundle" "$work/NeuralHarmonicsUI_NHContentUI.bundle"
+cmark="$PWD/build/SourcePackages/checkouts/swift-cmark"
+xcrun swiftc -I "$products" -Xcc "-I$cmark/src/include" -Xcc "-fmodule-map-file=$cmark/src/include/module.modulemap" -Xcc "-fmodule-map-file=$cmark/extensions/include/module.modulemap" -Xlinker -rpath -Xlinker "$mac" "$mac/Caronte.debug.dylib" Tests/workspace.swift -o "$work/test"
 case "${1:-}" in
     Claude|Codex)
         export SWIFTTERM_LIVE_PROVIDER="$1"

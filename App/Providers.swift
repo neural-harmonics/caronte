@@ -1,3 +1,4 @@
+import NHTerminalUI
 import SwiftUI
 import TerminalKit
 
@@ -27,9 +28,7 @@ struct AgentOptions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("Provider", selection: $agent.provider) {
-                ForEach(agent.registry.names, id: \.self) { Text($0) }
-            }
+            NHProviderPicker(agent: agent)
             Picker("Model", selection: $agent.modelID) {
                 Text("Provider default").tag("")
                 if !agent.modelID.isEmpty && !models.contains(where: { $0.id == agent.modelID }) {
@@ -43,7 +42,7 @@ struct AgentOptions: View {
                 ForEach(chosen?.efforts ?? [], id: \.self) { Text($0.capitalized).tag(Optional($0)) }
             }
             if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
-            Text("Changing providers clears this pane’s conversation and permissions.").font(.caption)
+            Text("Switching providers clears this conversation and its permissions.").font(.caption)
         }
         .padding().frame(width: 340)
         .task(id: [agent.provider, providers.paths[agent.provider] ?? ""]) {
@@ -63,7 +62,11 @@ struct AgentOptions: View {
                 return try CatalogClient.load(adapter, process: child, timeout: 20)
             }
             do {
-                let result = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+                let result = try await withTaskCancellationHandler {
+                    try await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
                 try Task.checkCancellation()
                 models = result
                 message = ""

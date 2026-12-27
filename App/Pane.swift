@@ -1,3 +1,5 @@
+import NHTerminalUI
+import NHUI
 import SwiftUI
 import TerminalKit
 
@@ -9,8 +11,15 @@ struct Pane: View {
     @ObservedObject var link: ShellConnection
     @Environment(\.openSettings) private var openSettings
     private var id: UUID { shell.id }
-    private var selected: Bool { workspace.saved.layout.focus == id }
+    private var selected: Bool { workspace.saved.owner(of: id)?.focus == id }
     private var style: PaneStyle { workspace.saved.style(id) }
+
+    private var appearance = NHAppearanceSettings()
+    @AppStorage("terminalBlocks") private var blocks = false
+
+    private var agentStyle: TerminalAgentStyle {
+        NHTerminalAgentPresentation.style(palette: appearance.palette)
+    }
 
     var body: some View {
         GeometryReader { bounds in
@@ -28,15 +37,23 @@ struct Pane: View {
                 } else {
                     surface
                 }
+                if (style.profile.blocks ?? blocks) && !link.recent.isEmpty {
+                    NHCommandBlockList(recent: link.recent, expanded: $link.expandedBlocks, link: link)
+                }
                 if link.showAgent {
-                    TerminalAgentBar(link: link, maximum: max(130, bounds.size.height - 95),
-                        runsStartupCommand: shell.startupCommand != nil,
+                    TerminalAgentBar(
+                        link: link, maximum: max(130, bounds.size.height - 95),
+                        runsStartupCommand: shell.startupCommand != nil, style: agentStyle,
                         path: { providers.paths[$0] },
                         options: { AnyView(AgentOptions(agent: link.agent).environmentObject(providers)) },
-                        restart: { offer in Task { await link.restart(shell, agentOffer: offer) } }).panel
+                        restart: { offer in Task { await link.restart(shell, agentOffer: offer) } }
+                    ).panel
                 }
             }
-            .overlay { Rectangle().strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 1).allowsHitTesting(false) }
+            .overlay {
+                Rectangle().strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 1).allowsHitTesting(
+                    false)
+            }
         }
     }
 
@@ -49,17 +66,21 @@ struct Pane: View {
             Menu {
                 ForEach(workspace.saved.profiles) { profile in
                     Button {
-                        var state = workspace.saved.layout.state(id)
-                        state.profile = profile.id
-                        workspace.saved.layout.set(state, for: id)
+                        workspace.updatePane(id) { $0.profile = profile.id }
                     } label: {
-                        if profile.id == style.profile.id { Label(profile.name, systemImage: "checkmark") }
-                        else { Text(profile.name) }
+                        if profile.id == style.profile.id {
+                            Label(profile.name, systemImage: "checkmark")
+                        } else {
+                            Text(profile.name)
+                        }
                     }
                 }
+                Button("Use terminal default") { workspace.updatePane(id) { $0.profile = nil } }
                 Divider()
                 Button("Edit Profiles…") { openSettings() }
-            } label: { Text(style.profile.name) }.fixedSize()
+            } label: {
+                Text(style.profile.name)
+            }.fixedSize()
             Menu {
                 Button("Terminal Agent") { link.toggleAgent() }
                 Button("Explain Screen") { link.explain(nil) }
@@ -74,43 +95,50 @@ struct Pane: View {
                 Divider()
                 Button("Restart Shell…") { workspace.confirm = .restart(id) }.disabled(!link.hasControl)
                 Button("End Shell…", role: .destructive) { workspace.confirm = .close(id) }
-            } label: { Image(systemName: "ellipsis.circle") }.menuIndicator(.hidden).fixedSize()
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }.menuIndicator(.hidden).fixedSize()
         }
         .font(.callout).menuStyle(.borderlessButton).padding(.horizontal, 10).frame(height: 32)
         .background(.bar).contentShape(Rectangle()).onTapGesture { focus() }
     }
 
     private func focus() {
-        if !selected { workspace.saved.layout.focus = id }
+        workspace.focusPane(id)
         if let view = runtime.view { view.window?.makeFirstResponder(view) }
     }
 
     private var surface: some View {
         let id = shell.id
         let settings = openSettings
-        return ShellSurface(link: link, points: style.profile.points, zoom: { [weak workspace] delta in
-            guard let workspace else { return }
-            var state = workspace.saved.layout.state(id)
-            state.zoom = delta == 0 ? 0 : min(40, max(-40, state.zoom + delta))
-            workspace.saved.layout.set(state, for: id)
-        }, close: { [weak workspace] in workspace?.confirm = .close(id) },
-        attached: { [weak workspace, weak runtime] view in
-            DispatchQueue.main.async { [weak view] in
-                guard let runtime, let view else { return }
-                workspace?.mount(id, runtime, view: view)
-            }
-        }, wantsFocus: selected, focused: { [weak workspace] in
-            if workspace?.saved.layout.focus != id { workspace?.saved.layout.focus = id }
-        }, paneAction: { [weak workspace, weak link] action in
-            switch action {
-            case .split(let right): workspace?.split(beside: id, right: right)
-            case .closeSplit: workspace?.confirm = .close(id)
-            case .focus(let key): workspace?.focus(id, arrow: key)
-            case .agent: link?.toggleAgent()
-            case .settings: settings()
-            case .saveLayout: break
-            }
-        }, runtime: runtime, style: style)
+        return ShellSurface(
+            link: link, points: style.profile.points,
+            zoom: { [weak workspace] delta in
+                guard let workspace else { return }
+                workspace.updatePane(id) { state in
+                    state.zoom = delta == 0 ? 0 : min(40, max(-40, state.zoom + delta))
+                }
+            }, close: { [weak workspace] in workspace?.confirm = .close(id) },
+            attached: { [weak workspace, weak runtime] view in
+                DispatchQueue.main.async { [weak view] in
+                    guard let runtime, let view else { return }
+                    workspace?.mount(id, runtime, view: view)
+                }
+            }, wantsFocus: selected,
+            focused: { [weak workspace] in
+                workspace?.focusPane(id)
+            },
+            paneAction: { [weak workspace, weak link] action in
+                switch action {
+                case .split(let right): workspace?.split(beside: id, right: right)
+                case .closeSplit: workspace?.confirm = .close(id)
+                case .focus(let key): workspace?.focus(id, arrow: key)
+                case .agent: link?.toggleAgent()
+                case .settings: settings()
+                case .saveLayout: break
+                }
+            }, runtime: runtime, style: style
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay { TerminalFindBar(find: link.finder) }
     }

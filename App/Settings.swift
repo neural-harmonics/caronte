@@ -1,3 +1,5 @@
+import NHTerminalUI
+import NHUI
 import SwiftUI
 import TerminalKit
 
@@ -5,14 +7,28 @@ struct Preferences: View {
     @EnvironmentObject var workspace: Workspace
     @EnvironmentObject var providers: Providers
     @AppStorage("appearance") private var appearance = "System"
+    @AppStorage("drawerPresentation") private var presentation = "Center"
+    @AppStorage("terminalPreviews") private var previews = true
+    @AppStorage("drawerRowHeight") private var rowHeight = 40.0
+    @AppStorage("terminalBlocks") private var blocks = false
     @State private var selected = 0
+    @State private var browsing = false
+    @State private var removing: TerminalProfile?
     @State private var error = ""
 
     var body: some View {
         Form {
-            Picker("Appearance", selection: $appearance) {
-                ForEach(["System", "Light", "Dark"], id: \.self) { Text($0) }
-            }.pickerStyle(.segmented)
+            Section("Appearance") { NHAppearanceControls(mode: $appearance) }
+            Section("Drawer") {
+                Picker("Presentation", selection: $presentation) {
+                    ForEach(["Center", "Compact", "Left Side", "Right Side"], id: \.self) { Text($0) }
+                }
+                Toggle("Live previews", isOn: $previews)
+                Slider(value: $rowHeight, in: 32...92, step: 4) { Text("Row height") }
+            }
+            Section("Terminal") {
+                Toggle("Show command blocks", isOn: $blocks)
+            }
             Section("Shell profiles") {
                 Picker("Profile", selection: $selected) {
                     ForEach(workspace.saved.profiles.indices, id: \.self) { i in
@@ -22,13 +38,28 @@ struct Preferences: View {
                 ProfileFields(profile: $workspace.saved.profiles[selected], palettes: workspace.saved.palettes)
                 HStack {
                     Button("New Profile") {
-                        workspace.saved.profiles.append(TerminalProfile(name: "Profile \(workspace.saved.profiles.count + 1)"))
-                        selected = workspace.saved.profiles.count - 1
+                        addProfile(TerminalProfile(name: "Profile \(workspace.saved.profiles.count + 1)"))
                     }
+                    Button("Duplicate") {
+                        var profile = workspace.saved.profiles[selected]
+                        profile.id = UUID()
+                        profile.name += " copy"
+                        addProfile(profile)
+                    }
+                    Button("Remove…", role: .destructive) { removing = workspace.saved.profiles[selected] }
+                        .disabled(workspace.saved.profiles.count < 2)
+                }
+                Section("Color Themes") {
                     Button("Import iTerm Colors…") { importScheme() }
+                    Button("Browse Theme Repository…") { browsing = true }
+                        .sheet(isPresented: $browsing) {
+                            ThemeBrowser(workspace: workspace, profile: workspace.saved.profiles[selected])
+                        }
                 }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
             }
+            SSHHostSection(workspace: workspace)
+            ShortcutSection(shortcut: workspace.shortcut)
             Section("Terminal Agent") {
                 ForEach(ProviderRegistry.shared.names, id: \.self) { name in
                     LabeledContent(name) {
@@ -45,19 +76,54 @@ struct Preferences: View {
                 }
             }
         }.formStyle(.grouped).frame(width: 545, height: 610)
+            .alert(
+                "Remove profile?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                presenting: removing
+            ) { profile in
+                Button("Remove", role: .destructive) {
+                    let saved = workspace.saved
+                    guard saved.profiles.contains(profile), saved.profiles.count > 1,
+                        !saved.shells.values.contains(where: { $0.defaultProfile == profile.id }),
+                        !saved.layouts.contains(where: {
+                            $0.panes?.values.contains(where: { $0.profile == profile.id }) == true
+                        })
+                    else {
+                        error = "Change terminals and panes using this profile before removing it."
+                        return
+                    }
+                    selected = 0
+                    workspace.saved.profiles.removeAll { $0.id == profile.id }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text($0.name)
+            }
             .task(id: providers.preferred) { await providers.refresh() }
+    }
+
+    private func addProfile(_ profile: TerminalProfile) {
+        var next = workspace.saved
+        next.profiles.append(profile)
+        do {
+            try workspace.publish(next)
+            selected = next.profiles.count - 1
+            error = ""
+        } catch { self.error = error.localizedDescription }
     }
 
     private func importScheme() {
         let panel = NSOpenPanel()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let palette = try ShellPalette.parse(Data(contentsOf: url), name: url.deletingPathExtension().lastPathComponent)
+            let palette = try ShellPalette.parse(
+                Data(contentsOf: url), name: url.deletingPathExtension().lastPathComponent)
             guard !workspace.saved.palettes.contains(where: { $0.id == palette.id }) else {
                 throw RemoteFailure("A palette with this name already exists.")
             }
-            workspace.saved.imported.append(palette)
-            workspace.saved.profiles[selected].theme = palette.id
+            var next = workspace.saved
+            next.imported.append(palette)
+            next.profiles[selected].theme = palette.id
+            try workspace.publish(next)
             error = ""
         } catch { self.error = error.localizedDescription }
     }
@@ -68,19 +134,11 @@ private struct ProfileFields: View {
     let palettes: [ShellPalette]
     var body: some View {
         TextField("Name", text: $profile.name)
-        Picker("Colors", selection: $profile.theme) {
-            ForEach(palettes) { Text($0.id).tag($0.id) }
+        NHTerminalStyleFields(profile: $profile, item: Optional<Binding<Shell>>.none) { selection in
+            Picker("Color theme", selection: selection) {
+                ForEach(palettes) { Text($0.id).tag($0.id) }
+            }.labelsHidden()
         }
-        Picker("Font", selection: $profile.family) {
-            Text("System monospaced").tag("")
-            ForEach(NSFontManager.shared.availableFontFamilies, id: \.self) { Text($0) }
-        }
-        Stepper("Size  \(profile.points) pt", value: $profile.points, in: 8...48)
-        Picker("Cursor", selection: $profile.shape) {
-            ForEach(TerminalProfile.Shape.allCases, id: \.self) { Text($0.rawValue.capitalized) }
-        }.pickerStyle(.segmented)
-        Toggle("Blink cursor", isOn: $profile.blink)
-        Stepper("Scrollback  \(profile.scrollback) lines", value: $profile.scrollback, in: 100...100000, step: 100)
     }
 }
 
@@ -94,7 +152,9 @@ struct SSHSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Open SSH Shell", systemImage: "network").font(.title2)
-            Text("Use a trusted SSH alias or user@host with key authentication. Connecting installs or updates the remote helper under ~/.osx-assistant.")
+            Text(
+                "Use a trusted SSH alias or user@host with key authentication. Connecting installs or updates the remote helper under ~/.osx-assistant."
+            )
             Form {
                 TextField("Destination", text: $destination)
                 TextField("Remote directory", text: $folder)
@@ -113,13 +173,204 @@ struct SSHSheet: View {
                             let host = try await Task.detached {
                                 try RemoteHelperManager(destination: name).connect(nil).host(name)
                             }.value
-                            workspace.split(beside: workspace.saved.layout.focus, right: true,
-                                            shell: Shell(remote: host, folder: folder, executable: ""))
+                            try workspace.saveShell(Shell(remote: host, folder: folder, executable: ""), original: nil)
                             dismiss()
                         } catch { self.error = error.localizedDescription }
                     }
                 }.keyboardShortcut(.defaultAction).disabled(destination.isEmpty || !folder.hasPrefix("/"))
             }
         }.padding(24).frame(width: 440).disabled(busy).interactiveDismissDisabled(busy)
+    }
+}
+
+private struct SSHHostSection: View {
+    @ObservedObject var workspace: Workspace
+    @State private var destination = ""
+    @State private var pending: RemoteHost?
+    @State private var problem = ""
+    @State private var connecting = false
+
+    var body: some View {
+        Section("SSH Hosts") {
+            ForEach(workspace.saved.availableHosts) { host in
+                LabeledContent(host.destination) {
+                    Button("Reconnect") { connect(host.destination, known: host) }
+                    Button("Forget Host…") { pending = host }
+                }
+            }
+            ForEach(Set(workspace.saved.shells.values.compactMap(\.unavailableHost)).sorted(), id: \.self) { name in
+                LabeledContent(name + " · Unavailable") {
+                    Button("Reconnect") { connect(name, known: nil) }
+                }
+            }
+            HStack {
+                TextField("SSH alias or user@host", text: $destination)
+                Button("Add Host") { connect(destination, known: nil) }.disabled(destination.isEmpty)
+            }
+            Text("Connecting installs or updates the remote helper under ~/.osx-assistant.")
+                .font(.caption).foregroundStyle(.secondary)
+            if connecting { ProgressView().controlSize(.small) }
+            if !problem.isEmpty { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
+        }.disabled(connecting)
+            .alert(
+                "Forget Host?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                presenting: pending
+            ) { host in
+                Button("Forget Host", role: .destructive) {
+                    do {
+                        try workspace.forget(host)
+                        problem = ""
+                    } catch { problem = error.localizedDescription }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(
+                    "Caronte will forget " + $0.destination + ". The remote helper and existing shells remain in place."
+                )
+            }
+    }
+
+    private func connect(_ name: String, known: RemoteHost?) {
+        connecting = true
+        Task {
+            defer { connecting = false }
+            do {
+                let host = try await Task.detached {
+                    try RemoteHelperManager(destination: name).connect(known).host(name)
+                }.value
+                try workspace.remember(host)
+                problem = ""
+                destination = ""
+            } catch { problem = error.localizedDescription }
+        }
+    }
+}
+
+private struct ThemeBrowser: View {
+    @ObservedObject var workspace: Workspace
+    let profile: TerminalProfile
+    @Environment(\.dismiss) private var dismiss
+    @State private var address = ""
+    @State private var draft: ThemeCollection?
+    @State private var folder = ""
+    @State private var query = ""
+    @State private var selected: String?
+    @State private var request: Task<Void, Never>?
+    @State private var problem = ""
+
+    private var catalog: ThemeCatalog? {
+        if let draft { return try? draft.catalog(folder) }
+        return workspace.saved.catalog
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Color Themes").font(.title2)
+            HStack {
+                TextField("Public HTTPS Git repository", text: $address)
+                Button("Connect") { connect() }.disabled(address.isEmpty)
+            }.disabled(request != nil)
+            if request != nil { ProgressView().controlSize(.small) }
+            if let draft {
+                Picker("Folder", selection: $folder) {
+                    ForEach(draft.folders, id: \.self) { path in
+                        Text(path.isEmpty ? "Repository root" : path).tag(path)
+                    }
+                }.onChange(of: folder) { selected = nil }
+            }
+            if let catalog {
+                Text("\(catalog.source.repository) · \(catalog.source.revision.prefix(8)) · \(catalog.skipped) skipped")
+                    .font(.caption).lineLimit(1).truncationMode(.middle)
+                TextField("Filter themes", text: $query)
+                HStack {
+                    List(selection: $selected) {
+                        ForEach(
+                            catalog.entries.keys.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+                                .sorted(), id: \.self
+                        ) { name in
+                            Text(name).tag(name)
+                        }
+                    }.frame(width: 210)
+                    if let selected, let entry = catalog.entries[selected] {
+                        VStack {
+                            NHTerminalThemeSample(style: PaneStyle(profile: profile, palette: entry.palette))
+                            Button("Use \(selected) for \(profile.name)") { apply(entry.palette, catalog: catalog) }
+                        }
+                    } else {
+                        ContentUnavailableView("Select a theme", systemImage: "paintpalette")
+                    }
+                }
+                HStack {
+                    if draft != nil {
+                        Button("Save Collection") { save(catalog) }
+                        Button("Discard Draft") { reset() }
+                    } else {
+                        Button("Forget Repository", role: .destructive) { save(nil) }
+                        Text("Installed themes are kept.").font(.caption)
+                    }
+                }
+            }
+            Spacer()
+            if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }.padding(20).frame(width: 740, height: 500)
+            .onAppear { reset() }
+            .onDisappear { request?.cancel() }
+    }
+
+    private func reset() {
+        draft = nil
+        selected = nil
+        address = workspace.saved.catalog?.source.repository ?? ""
+        problem = ""
+    }
+
+    private func connect() {
+        request = Task {
+            defer { request = nil }
+            do {
+                let collection = try await ThemeCollection.connect(address)
+                try Task.checkCancellation()
+                let previous = workspace.saved.catalog?.source.folder ?? ""
+                folder = collection.folders.contains(previous) ? previous : collection.folders.first ?? ""
+                draft = collection
+                selected = nil
+                problem = ""
+            } catch { problem = error.localizedDescription }
+        }
+    }
+
+    private func save(_ catalog: ThemeCatalog?) {
+        var next = workspace.saved
+        next.catalog = catalog
+        do {
+            try workspace.publish(next)
+            reset()
+        } catch { problem = error.localizedDescription }
+    }
+
+    private func apply(_ palette: ShellPalette, catalog: ThemeCatalog) {
+        var next = workspace.saved
+        guard let index = next.profiles.firstIndex(where: { $0.id == profile.id }) else {
+            problem = "This profile is no longer available."
+            return
+        }
+        if let existing = next.palettes.first(where: { $0.id == palette.id }) {
+            guard existing == palette else {
+                problem = "A different theme already uses this name."
+                return
+            }
+        } else {
+            next.imported.append(palette)
+        }
+        next.catalog = catalog
+        next.profiles[index].theme = palette.id
+        do {
+            try workspace.publish(next)
+            dismiss()
+        } catch { problem = error.localizedDescription }
     }
 }
