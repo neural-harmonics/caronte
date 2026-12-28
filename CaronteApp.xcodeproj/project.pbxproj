@@ -7,17 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0BD4A2B62C953BB6124492A1 /* NHTerminalUI in Frameworks */ = {isa = PBXBuildFile; productRef = 47058C0BC0EA07077D9C346D /* NHTerminalUI */; };
-		11413C2EB8943A3C6AD7E545 /* TerminalKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9720AC8B628477A7A02F6237 /* TerminalKit */; };
+		0BD4A2B62C953BB6124492A1 /* NHWindows in Frameworks */ = {isa = PBXBuildFile; productRef = A6CB862EE582772F11D45E27 /* NHWindows */; };
+		11413C2EB8943A3C6AD7E545 /* NHTerminalUI in Frameworks */ = {isa = PBXBuildFile; productRef = 47058C0BC0EA07077D9C346D /* NHTerminalUI */; };
 		1F9E417BF16B2C4BDF248B58 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE49E4E86F674C21B180FF1 /* main.swift */; };
 		3E230209B4BF07C289CCF5D0 /* CaronteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B98D614BA442849C656402 /* CaronteApp.swift */; };
 		40EBCD6C0A1B417B72C07C7F /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = A9EDD1347F5FE90F0A797957 /* SwiftTerm */; };
+		41981E78C92B7618EDE5B915 /* TerminalKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9720AC8B628477A7A02F6237 /* TerminalKit */; };
 		44876D65B9DED2A41B188137 /* TerminalRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 576A70F2338D2E40BC340DA6 /* TerminalRuntime */; };
 		4B578831DB0BC1A903B1BA5D /* Pane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E55B926A0E08C0BF435695EE /* Pane.swift */; };
 		4BCF87226A6714FC9C1A9E0B /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7439EC69781DC9985BEC4D /* main.swift */; };
-		6049B407C852273B59920A4B /* NHUI in Frameworks */ = {isa = PBXBuildFile; productRef = A122BAC961043A2421135E49 /* NHUI */; };
+		6049B407C852273B59920A4B /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = D105858F862834D579A61550 /* Sparkle */; };
 		694BCA510D2EA69F6ED70562 /* TerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = 58D494733CD0F2B8D79232B1 /* TerminalCore */; };
 		7112A08ED86149DCA93B558C /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 007F35F02951136C4AF70E09 /* Workspace.swift */; };
+		7142B52107E727BAA56B7777 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3A70DAF5CC43059A82DD893 /* Updates.swift */; };
 		738FE1801657856C51F99DF1 /* TerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = A4AC8CCCD0DC8E394E8E1F39 /* TerminalCore */; };
 		751F648F26C9F6C757BE0BB8 /* ShellIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE688E93F95B60C15AC9D4FC /* ShellIntegration.swift */; };
 		796FF35E821201E9E344F0EB /* TerminalRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 3F16B6CD27A9B8E2586A818D /* TerminalRuntime */; };
@@ -25,15 +27,16 @@
 		860E3A1856617013FBB1E000 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC275EB0D8E832746259FED9 /* Library.swift */; };
 		8AD78CF44093BE5B74257DA2 /* RemoteTerminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FEDCDC96DFDBC1DFB0C003 /* RemoteTerminal.swift */; };
 		8CA33DA6BC14BEEC441B593E /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 687E584F81FD69F4384137E2 /* Shortcut.swift */; };
-		8D5DE0E117C24C362E6D3D59 /* NHDrawer in Frameworks */ = {isa = PBXBuildFile; productRef = EDD7862043F55EFF61769F11 /* NHDrawer */; };
+		8D5DE0E117C24C362E6D3D59 /* NHContentUI in Frameworks */ = {isa = PBXBuildFile; productRef = BBC384FF16E14D816D83C794 /* NHContentUI */; };
 		A0B7F5BCD6AAF56E21FED608 /* TerminalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE22896474FD8591A2D982EB /* TerminalSession.swift */; };
 		B6B805735855F21750BF20D0 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F61D2B1F1DFE324AB018617 /* Settings.swift */; };
 		C7BC577A8F52C9CCB3BEE2F1 /* Providers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63F05F770BAC7327B7027ED /* Providers.swift */; };
 		D1B593FADA12C39D0E518474 /* TerminalEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EE6D471E084673379CF38DA /* TerminalEditor.swift */; };
 		D1B78863B9385D101B74694A /* TerminalPTY in Frameworks */ = {isa = PBXBuildFile; productRef = C6921424CAA412758465F568 /* TerminalPTY */; };
-		D226BBC8B56D09EC6EC99640 /* NHWindows in Frameworks */ = {isa = PBXBuildFile; productRef = A6CB862EE582772F11D45E27 /* NHWindows */; };
+		D226BBC8B56D09EC6EC99640 /* NHDrawer in Frameworks */ = {isa = PBXBuildFile; productRef = EDD7862043F55EFF61769F11 /* NHDrawer */; };
+		D2649D97F68BC712B392A3C6 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 13C49225B058384192E2122A /* LICENSE */; };
 		D324EC89BF0E3A34620B86E9 /* Drawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831017B08A98B7F66FD60097 /* Drawer.swift */; };
-		ED797FA64553352D0CDEF35C /* NHContentUI in Frameworks */ = {isa = PBXBuildFile; productRef = BBC384FF16E14D816D83C794 /* NHContentUI */; };
+		ED797FA64553352D0CDEF35C /* NHUI in Frameworks */ = {isa = PBXBuildFile; productRef = A122BAC961043A2421135E49 /* NHUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,6 +59,7 @@
 /* Begin PBXFileReference section */
 		007F35F02951136C4AF70E09 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
 		0F61D2B1F1DFE324AB018617 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		13C49225B058384192E2122A /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		55B2680EFEBE4969C4A10401 /* Windows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Windows.swift; sourceTree = "<group>"; };
 		60FEDCDC96DFDBC1DFB0C003 /* RemoteTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminal.swift; sourceTree = "<group>"; };
 		687E584F81FD69F4384137E2 /* Shortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcut.swift; sourceTree = "<group>"; };
@@ -72,6 +76,7 @@
 		CB6087797761B286D5C128EA /* terminal-kit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "terminal-kit"; path = "../terminal-kit"; sourceTree = SOURCE_ROOT; };
 		CE688E93F95B60C15AC9D4FC /* ShellIntegration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellIntegration.swift; sourceTree = "<group>"; };
 		DE22896474FD8591A2D982EB /* TerminalSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalSession.swift; sourceTree = "<group>"; };
+		E3A70DAF5CC43059A82DD893 /* Updates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updates.swift; sourceTree = "<group>"; };
 		E55B926A0E08C0BF435695EE /* Pane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pane.swift; sourceTree = "<group>"; };
 		E7B98D614BA442849C656402 /* CaronteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaronteApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -92,12 +97,13 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				6049B407C852273B59920A4B /* NHUI in Frameworks */,
-				ED797FA64553352D0CDEF35C /* NHContentUI in Frameworks */,
-				8D5DE0E117C24C362E6D3D59 /* NHDrawer in Frameworks */,
-				D226BBC8B56D09EC6EC99640 /* NHWindows in Frameworks */,
-				0BD4A2B62C953BB6124492A1 /* NHTerminalUI in Frameworks */,
-				11413C2EB8943A3C6AD7E545 /* TerminalKit in Frameworks */,
+				6049B407C852273B59920A4B /* Sparkle in Frameworks */,
+				ED797FA64553352D0CDEF35C /* NHUI in Frameworks */,
+				8D5DE0E117C24C362E6D3D59 /* NHContentUI in Frameworks */,
+				D226BBC8B56D09EC6EC99640 /* NHDrawer in Frameworks */,
+				0BD4A2B62C953BB6124492A1 /* NHWindows in Frameworks */,
+				11413C2EB8943A3C6AD7E545 /* NHTerminalUI in Frameworks */,
+				41981E78C92B7618EDE5B915 /* TerminalKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -116,6 +122,7 @@
 		51BF01D579CA441EB82E36B1 = {
 			isa = PBXGroup;
 			children = (
+				13C49225B058384192E2122A /* LICENSE */,
 				CE93F8F71F80506813779E5A /* App */,
 				BE463954405BE6C969903418 /* Packages */,
 				F5268352DA82003AE27D3D09 /* TerminalDaemon */,
@@ -163,6 +170,7 @@
 				0F61D2B1F1DFE324AB018617 /* Settings.swift */,
 				687E584F81FD69F4384137E2 /* Shortcut.swift */,
 				7EE6D471E084673379CF38DA /* TerminalEditor.swift */,
+				E3A70DAF5CC43059A82DD893 /* Updates.swift */,
 				55B2680EFEBE4969C4A10401 /* Windows.swift */,
 				007F35F02951136C4AF70E09 /* Workspace.swift */,
 			);
@@ -231,6 +239,7 @@
 			buildConfigurationList = D5B2D4F6ECF52F96B8C507F1 /* Build configuration list for PBXNativeTarget "CaronteApp" */;
 			buildPhases = (
 				FC92A1585562929454A17CA5 /* Sources */,
+				CEBE2DFC91F447094B3EA009 /* Resources */,
 				4A43CFF6F6F4E23D9FDC1CD7 /* Frameworks */,
 				FB97A5F1167431A9DF29DBA2 /* Embed terminal helpers */,
 			);
@@ -242,6 +251,7 @@
 			);
 			name = CaronteApp;
 			packageProductDependencies = (
+				D105858F862834D579A61550 /* Sparkle */,
 				A122BAC961043A2421135E49 /* NHUI */,
 				BBC384FF16E14D816D83C794 /* NHContentUI */,
 				EDD7862043F55EFF61769F11 /* NHDrawer */,
@@ -274,6 +284,7 @@
 			mainGroup = 51BF01D579CA441EB82E36B1;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				4F03C71CDD082F10F604CF7D /* XCRemoteSwiftPackageReference "Sparkle" */,
 				B64B1F37CE289D5CECC7B74E /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 				6DCC27C367488833A9BF03D5 /* XCLocalSwiftPackageReference "../nh-ui" */,
 				38A96E2288486ABE0A797E99 /* XCLocalSwiftPackageReference "../terminal-kit" */,
@@ -289,6 +300,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CEBE2DFC91F447094B3EA009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D2649D97F68BC712B392A3C6 /* LICENSE in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		FB97A5F1167431A9DF29DBA2 /* Embed terminal helpers */ = {
@@ -344,6 +366,7 @@
 				B6B805735855F21750BF20D0 /* Settings.swift in Sources */,
 				8CA33DA6BC14BEEC441B593E /* Shortcut.swift in Sources */,
 				D1B593FADA12C39D0E518474 /* TerminalEditor.swift in Sources */,
+				7142B52107E727BAA56B7777 /* Updates.swift in Sources */,
 				7CD7F1B5EC06C6CF1B99D52B /* Windows.swift in Sources */,
 				7112A08ED86149DCA93B558C /* Workspace.swift in Sources */,
 			);
@@ -372,6 +395,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Updates.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -498,6 +522,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Updates.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -629,6 +654,14 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		4F03C71CDD082F10F604CF7D /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.11.1;
+			};
+		};
 		B64B1F37CE289D5CECC7B74E /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
@@ -684,6 +717,11 @@
 		C6921424CAA412758465F568 /* TerminalPTY */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TerminalPTY;
+		};
+		D105858F862834D579A61550 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4F03C71CDD082F10F604CF7D /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 		EDD7862043F55EFF61769F11 /* NHDrawer */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -68,7 +68,12 @@ The [developer guide](docs/developer/README.md) covers package setup, verificati
 ## External software
 
 - **Apple tools** — [Xcode](https://developer.apple.com/xcode/) with Swift and Metal builds the macOS 14+ app. The project uses the selected toolchain. [XcodeGen](https://github.com/yonaskolb/XcodeGen) is only needed to regenerate project definitions.
-- **Local packages** — the sibling checkouts provide shared UI (`nh-ui`), shell sessions and the embedded tools server (`terminal-kit`), and provider integrations (`agent-providers`). Their revisions follow the local workspace.
+- **Local packages** — the sibling checkouts provide shared UI (`nh-ui`), shell sessions and the embedded tools server (`terminal-kit`), and provider integrations (`agent-providers`). Development builds use the local files. For a reproducible build, check out each revision from [Dependencies.lock](Dependencies.lock).
 - **Terminal and rendering** — [SwiftTerm 1.21.0](https://github.com/migueldeicaza/SwiftTerm) emulates the terminal. [MarkdownUI 2.4.1](https://github.com/gonzalezreal/swift-markdown-ui) renders formatted content with [swift-cmark 0.9.0](https://github.com/swiftlang/swift-cmark) and [NetworkImage 6.0.1](https://github.com/gonzalezreal/NetworkImage). [ArgumentParser 1.8.2](https://github.com/apple/swift-argument-parser) supports command-line tooling. See the [Swift package lockfile](CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved).
+- **Updates** — [Sparkle 2.11.1](https://github.com/sparkle-project/Sparkle) checks signed release feeds in configured builds.
 - **Optional features** — macOS [OpenSSH](https://www.openssh.com/) handles SSH. [Git](https://git-scm.com/) fetches theme repositories. Terminal Agent uses an installed, authenticated [Claude Code](https://code.claude.com/) or [Codex](https://github.com/openai/codex) CLI. These use installed versions.
 - **Tests** — [Python 3](https://www.python.org/) runs fixtures. The loopback test also uses the system OpenSSH tools. See the [test instructions](docs/developer/README.md).
+
+## License
+
+Caronte is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`). Third-party software listed under [External software](#external-software) retains its own licenses.

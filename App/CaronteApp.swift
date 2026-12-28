@@ -35,6 +35,7 @@ import TerminalKit
                 }
             }.onAppear {
                 delegate.workspace = workspace
+                SoftwareUpdates.shared.start(in: workspace)
                 _ = workspace.shortcut
             }
             .environmentObject(providers)
@@ -44,6 +45,7 @@ import TerminalKit
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1050, height: 680)
         .commands {
+            CommandGroup(after: .appInfo) { UpdateButton() }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { workspace.showSettings(providers) }.keyboardShortcut(",")
             }
@@ -100,6 +102,7 @@ import TerminalKit
             .disabled(workspace.loadFailed)
             Button("Settings…") { workspace.showSettings(providers) }
             Divider()
+            UpdateButton()
             Button("Quit Caronte") { NSApp.terminate(nil) }
         }
     }

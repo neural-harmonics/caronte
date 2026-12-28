@@ -63,7 +63,8 @@ FileHandle.standardOutput.write(try JSONEncoder().encode(ssh.arguments(command:n
 ''')
     binary = home / "arguments"
     subprocess.run(["xcrun", "swiftc", "-I", str(app.parents[1]), "-Xlinker", "-rpath", "-Xlinker",
-                    str(app / "MacOS"), str(app / "MacOS/Caronte.debug.dylib"), source, "-o", binary], check=True)
+                    str(app / "MacOS"), "-Xlinker", "-rpath", "-Xlinker", str(app / "Frameworks"),
+                    str(app / "MacOS/Caronte.debug.dylib"), source, "-o", binary], check=True)
     args = json.loads(subprocess.check_output([binary], env=env))
     assert args == ["/usr/bin/ssh", "-tt", "--", "caronte-loopback"]
     server = subprocess.Popen(["/usr/sbin/sshd", "-D", "-e", "-f", home / "server"])

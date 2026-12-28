@@ -52,7 +52,7 @@ enum SettingsTab: String, CaseIterable {
 
     var pages: [SettingsPage] {
         switch self {
-        case .application: [.appearance, .drawer, .shortcuts]
+        case .application: [.appearance, .drawer, .shortcuts, .updates]
         case .providers: [.agent]
         case .terminal: [.defaults, .profiles, .themes]
         case .ssh: [.hosts]
@@ -63,6 +63,7 @@ enum SettingsTab: String, CaseIterable {
 enum SettingsPage: String {
     case appearance = "Appearance"
     case drawer = "Drawer"
+    case updates = "Updates"
     case shortcuts = "Shortcuts"
     case agent = "Terminal Agent"
     case defaults = "Defaults"
@@ -249,6 +250,8 @@ private struct Preferences: View {
 
     @ViewBuilder private var fields: some View {
         switch page {
+        case .updates:
+            UpdateSettings()
         case .appearance:
             NHAppearanceControls(mode: $appearance)
         case .drawer:

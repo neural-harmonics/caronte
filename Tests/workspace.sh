@@ -19,7 +19,7 @@ if [ "${1:-}" = docs ]; then
 else
     unset CARONTE_DOCS
 fi
-xcrun swiftc -I "$products" -Xcc "-I$cmark/src/include" -Xcc "-fmodule-map-file=$cmark/src/include/module.modulemap" -Xcc "-fmodule-map-file=$cmark/extensions/include/module.modulemap" -Xlinker -rpath -Xlinker "$mac" "$mac/Caronte.debug.dylib" "$source" -o "$work/test"
+xcrun swiftc -F "$products" -Xlinker -rpath -Xlinker "$mac/../Frameworks" -I "$products" -Xcc "-I$cmark/src/include" -Xcc "-fmodule-map-file=$cmark/src/include/module.modulemap" -Xcc "-fmodule-map-file=$cmark/extensions/include/module.modulemap" -Xlinker -rpath -Xlinker "$mac" "$mac/Caronte.debug.dylib" "$source" -o "$work/test"
 case "${1:-}" in
     Claude|Codex)
         export SWIFTTERM_LIVE_PROVIDER="$1"

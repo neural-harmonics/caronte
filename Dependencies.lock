@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "dependencies": {
+    "agent-providers": {
+      "revision": "0166e04e28613db27bbe15d8e9ef345caba3b7b9"
+    },
+    "nh-ui": {
+      "revision": "42548ea2b5feca4297f1974d3472015f5406b752"
+    },
+    "terminal-kit": {
+      "revision": "15ace8f5c1ee312f1a3d73ae76a4ec47aa027980"
+    }
+  }
+}

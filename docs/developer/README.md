@@ -61,6 +61,12 @@ To include the Git example, run `CARONTE_THEME_EXAMPLE=1 sh Tests/workspace.sh d
 
 Review the captures at full size, especially pane boundaries, text, the popup menu and the absence of personal information. Copy the reviewed images into `docs/images/` with their existing names. The separate `CARONTE_CAPTURE_DIR` variable on the regular desktop test records diagnostic views for layout checks.
 
+## Tagged releases and updates
+
+After pushing the app and lock, preview a tag from nh-deployment with `./nh tag caronte v1.0.0-beta.1 --push --dry-run`. Remove `--dry-run` only for an authorized release. A private checkout publishes a private arm64 ZIP and SHA256SUMS with updates disabled.
+
+For public Caronte, the tag starts the build, creates a draft in Caronte Releases and automatically dispatches the private hub for signing and notarization. The hub publishes the DMG and checksums in that same release and updates Caronte's signed Sparkle feeds. Beta tags reach users who choose Beta in Settings. Stable tags reach both channels. To promote a tested DMG, tag its original commit with `--from-beta v1.0.0-beta.1`. Clients already on the promoted build keep their installation.
+
 ## Reuse the guides on a website
 
 Start with `docs/README.md`. Each topic lives in a directory with its own `README.md`, a single page title and relative links. Images live in `docs/images/` and have descriptive alt text. Keep this tree together when moving the content.

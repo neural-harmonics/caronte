@@ -184,7 +184,17 @@ import TerminalKit
         precondition(abs(initial.midX - area.midX) <= 1 && abs(initial.midY - area.midY) <= 1)
         precondition(workspace.settingsPage == .appearance)
         let pages = SettingsTab.allCases.flatMap(\.pages)
-        precondition(pages == [.appearance, .drawer, .shortcuts, .agent, .defaults, .profiles, .themes, .hosts])
+        SoftwareUpdates.shared.start(in: workspace)
+        let updates = SoftwareUpdates.shared
+        precondition(!updates.enabled, "Debug builds must not initialize Sparkle")
+        precondition(updates.responds(to: NSSelectorFromString("allowedChannelsForUpdater:")))
+        precondition(updates.responds(to: NSSelectorFromString("feedURLStringForUpdater:")))
+        updates.setBeta(true)
+        precondition(updates.channels == ["beta"] && updates.feedOverride?.hasSuffix("/beta/appcast.xml") == true)
+        updates.setBeta(false)
+        precondition(updates.channels.isEmpty && updates.feedOverride == nil)
+        print("PASS Sparkle beta opt-in, stable fallback and Debug isolation")
+        precondition(pages == [.appearance, .drawer, .shortcuts, .updates, .agent, .defaults, .profiles, .themes, .hosts])
         for tab in SettingsTab.allCases {
             for page in tab.pages {
                 workspace.showSettings(providers, page: page)

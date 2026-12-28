@@ -1,0 +1,238 @@
+# Standalone workflow. Refresh from nh-deployment with python3 -m scripts.app_workflows --write.
+name: Release Caronte for Mac
+run-name: "Caronte ${{ github.ref_name }} · Apple silicon"
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: github.repository == 'neural-harmonics/caronte' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+      channel: ${{ steps.parse.outputs.channel }}
+    steps:
+      - name: Validate release tag
+        id: parse
+        shell: bash
+        run: |
+          set -euo pipefail
+          pattern='^v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))(-beta\.[1-9][0-9]*)?$'
+          if [[ ! "$GITHUB_REF_NAME" =~ $pattern ]]; then
+            echo "::error::Expected vX.Y.Z or vX.Y.Z-beta.N"
+            exit 1
+          fi
+          version=${GITHUB_REF_NAME#v}
+          echo "version=${version%%-*}" >> "$GITHUB_OUTPUT"
+          case "$version" in
+            *-beta.*) echo "channel=beta" >> "$GITHUB_OUTPUT" ;;
+            *) echo "channel=stable" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  binary:
+    needs: tag
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+      PUBLIC_KEY: ${{ !github.event.repository.private && vars.CARONTE_SPARKLE_PUBLIC_KEY || '' }}
+      PUBLIC_REPO: ${{ !github.event.repository.private }}
+    environment: source-read
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-26' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: caronte
+          persist-credentials: false
+      - name: Request read-only access to the three libraries
+        id: libraries
+        if: github.event.repository.private
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.SOURCE_APP_ID }}
+          private-key: ${{ secrets.SOURCE_APP_KEY }}
+          owner: neural-harmonics
+          repositories: agent-providers,terminal-kit,nh-ui
+          permission-contents: read
+      - name: Fetch only locked sibling revisions
+        id: siblings
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.libraries.outputs.token || github.token }}
+        run: |
+          set -euo pipefail
+          lock=caronte/Dependencies.lock
+          jq -e '.schemaVersion == 1 and (.dependencies | keys == ["agent-providers","nh-ui","terminal-kit"])' "$lock"
+          for repo in agent-providers terminal-kit nh-ui; do
+            sha=$(jq -er --arg repo "$repo" '.dependencies[$repo].revision' "$lock")
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            git init -q "$repo"
+            git -C "$repo" -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+              fetch --no-tags --depth=1 "https://github.com/neural-harmonics/$repo.git" "$sha"
+            git -C "$repo" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$repo" rev-parse HEAD)" = "$sha"
+          done
+      - name: Verify build inputs and run tests
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          if [[ "$PUBLIC_REPO" == true ]]; then test -n "$PUBLIC_KEY"; fi
+          test "$(git -C caronte rev-parse HEAD)" = "$GITHUB_SHA"
+          xcodebuild -version
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          # The SwiftTerm plugin approval applies only to this reviewed dependency graph.
+          shasum -a 256 -c <<'HASHES'
+          cb31a52686bc8a521ed2ec1037407fdd1046746c2174c1f59357bcbeafc13b5b  caronte/CaronteApp.xcodeproj/project.pbxproj
+          789aa6146b25388d990dc200285ee0722827aa213795e2c89ceb7356b999543f  caronte/CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          a025760c8c1e39e602601b14a41b3ef6f795270dfb0a91b7d95f2fabd7f66847  nh-ui/Package.swift
+          14a4089df3a7479270339714c67199e08d10586f907ae368f89bc72cbf9fac7b  terminal-kit/Package.swift
+          e67ed43bc8e4fb472deb455743a1d0e7f8bc213208237b08d627bab8c56282ef  agent-providers/Package.swift
+          HASHES
+          cd caronte
+          args=(-project CaronteApp.xcodeproj -scheme CaronteApp -derivedDataPath "$PWD/build"
+                -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile)
+          xcodebuild "${args[@]}" -resolvePackageDependencies | tee "$RUNNER_TEMP/resolve.log"
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, subprocess
+          log = (Path(os.environ["RUNNER_TEMP"]) / "resolve.log").read_text()
+          lines = log.partition("Resolved source packages:")[2].split("\n\n", 1)[0].splitlines()
+          paths = {Path(s.strip().removesuffix(" @ local")).resolve() for line in lines
+                   for _, _, s in [line.partition(": ")] if s.startswith("/")}
+          expected = {Path("..", repo).resolve() for repo in json.loads(Path("Dependencies.lock").read_text())["dependencies"]}
+          if paths != expected:
+              raise SystemExit(f"Unexpected sibling paths: {paths}")
+          pins = json.loads(Path("CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())["pins"]
+          revisions = {p["identity"]: p["state"]["revision"] for p in pins}
+          actual = {}
+          for path in Path("build/SourcePackages/checkouts").iterdir():
+              if not path.is_dir():
+                  continue
+              if path.is_symlink() or subprocess.check_output(["git", "status", "--porcelain", "--ignored"], cwd=path):
+                  raise SystemExit(f"Untrusted dependency: {path}")
+              actual[path.name.lower()] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=path, text=True).strip()
+          if actual != revisions:
+              raise SystemExit("SwiftPM checkout revisions differ from Package.resolved")
+          PY
+          args+=(-skipPackagePluginValidation)
+          xcodebuild "${args[@]}" -configuration Debug build
+          python3 -B Tests/direct_ssh.py
+          sh Tests/workspace.sh
+          xcodebuild "${args[@]}" -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGN_IDENTITY=- MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="$PUBLIC_KEY" build
+          for repo in caronte agent-providers terminal-kit nh-ui; do
+            test -z "$(git -C "../$repo" status --porcelain)"
+          done
+      - name: Check embedded components and package Caronte
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="caronte/build/Build/Products/Release/Caronte.app"
+          for exe in Caronte TerminalDaemon TerminalTools; do
+            test "$(lipo -archs "$app/Contents/MacOS/$exe")" = arm64
+          done
+          test -x "$app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
+          cmp caronte/LICENSE "$app/Contents/Resources/LICENSE"
+          for payload in helper.tar go-version darwin-arm64 darwin-amd64 linux-arm64 linux-amd64; do
+            test ! -e "$app/Contents/Resources/Remote/$payload"
+          done
+          test "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")" = "$PUBLIC_KEY"
+          codesign --verify --deep --strict "$app"
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          test "$version" = "$VERSION"
+          test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$GITHUB_RUN_NUMBER"
+          name="Caronte-$GITHUB_REF_NAME-arm64"
+          mkdir artifacts
+          ditto -c -k --keepParent "$app" "artifacts/$name.zip"
+          cd artifacts
+          shasum -a 256 "$name.zip" > SHA256SUMS
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.package.outputs.name }}-attempt-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+    outputs:
+      artifact: ${{ steps.package.outputs.name }}-attempt-${{ github.run_attempt }}
+
+  release:
+    needs: [tag, binary]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ needs.binary.outputs.artifact }}
+      - name: Verify tag and create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.tag.outputs.channel }}
+          RELEASE_OWNER: ${{ vars.RELEASE_OWNER }}
+          PUBLIC_REPO: ${{ !github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          asset="Caronte-$tag-arm64.zip"
+          test "$(sha256sum "$asset")" = "$(cat SHA256SUMS)"
+          visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          remote=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)
+          test "$remote" = "$GITHUB_SHA"
+          flags=(--verify-tag)
+          if [[ "$CHANNEL" == beta ]]; then flags+=(--prerelease --latest=false); fi
+          if [[ "$visibility" == public ]]; then
+            test "$PUBLIC_REPO" = true
+            test "$GITHUB_ACTOR" = "$RELEASE_OWNER"
+            test "$GITHUB_TRIGGERING_ACTOR" = "$RELEASE_OWNER"
+            existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$tag\") | .draft")
+            if [[ -z "$existing" ]]; then
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" "${flags[@]}" --draft \
+                --title "Caronte $tag" --notes "Caronte ${tag#v} for Apple silicon."
+            else
+              test "$existing" = true
+            fi
+            exit 0
+          fi
+          test "$PUBLIC_REPO" = false
+          test "$visibility" = private
+          gh release create "$tag" "$asset" SHA256SUMS "${flags[@]}" \
+            --repo "$GITHUB_REPOSITORY" --title "Caronte $tag" \
+            --notes "Private macOS arm64 build from $GITHUB_SHA. Ad hoc signed, without notarization or public updates."
+
+  dispatch:
+    needs: release
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    environment: release-dispatch
+    permissions: {}
+    steps:
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: hub
+        with:
+          app-id: ${{ vars.DISPATCH_APP_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_KEY }}
+          owner: neural-harmonics
+          repositories: nh-deployment
+          permission-actions: write
+      - name: Start signing and publication in the private hub
+        env:
+          GH_TOKEN: ${{ steps.hub.outputs.token }}
+        run: |
+          gh workflow run release.yml --repo neural-harmonics/nh-deployment --ref main \
+            -f tag="$GITHUB_REF_NAME" -f run="$GITHUB_RUN_ID"
