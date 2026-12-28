@@ -279,6 +279,18 @@ import TerminalKit
         print("PASS Settings persisted across processes and restored an undersized save at the minimum height")
         print("PASS independent Settings header, resize, move, refocus and reopen")
     }
+    func capture(_ content: NSView, name: String) throws {
+        if let path = ProcessInfo.processInfo.environment["CARONTE_TOOLBAR_CAPTURE_DIR"] {
+            let directory = URL(fileURLWithPath: path)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            guard let image = content.bitmapImageRepForCachingDisplay(in: content.bounds) else {
+                throw CocoaError(.fileWriteUnknown, userInfo: [NSDebugDescriptionErrorKey: "Capture \(name) \(content.bounds)"])
+            }
+            content.cacheDisplay(in: content.bounds, to: image)
+            guard let data = image.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+            try data.write(to: directory.appendingPathComponent(name + ".png"))
+        }
+    }
     func checkToolbar(_ host: NSWindow, detached: Bool, name: String) throws {
         let content = host.contentView!
         func marker(_ view: NSView, _ symbol: String) -> NSView? {
@@ -304,16 +316,7 @@ import TerminalKit
             precondition(!buttons.prefix(index).contains { $0.intersects(frame) })
         }
         if !detached { precondition(rect("chevron.left").minY > buttons[0].maxY) }
-        if let path = ProcessInfo.processInfo.environment["CARONTE_TOOLBAR_CAPTURE_DIR"] {
-            let directory = URL(fileURLWithPath: path)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            guard let image = content.bitmapImageRepForCachingDisplay(in: content.bounds) else {
-                throw CocoaError(.fileWriteUnknown, userInfo: [NSDebugDescriptionErrorKey: "Capture \(name) \(content.bounds)"])
-            }
-            content.cacheDisplay(in: content.bounds, to: image)
-            guard let data = image.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
-            try data.write(to: directory.appendingPathComponent(name + ".png"))
-        }
+        try capture(content, name: name)
     }
     let runtime = workspace.runtimes[first]
     try checkToolbar(window, detached: false, name: "docked")
@@ -699,6 +702,44 @@ import TerminalKit
     wait("background prompt") { hidden.link.hasControl && hidden.link.promptReady }
     precondition(hidden.view?.window == nil && workspace.saved.shelf == true)
     let identity = background.terminalRecord!.secret
+    if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
+        let prefs = UserDefaults.standard
+        let content = window.contentView!
+        func frames(_ view: NSView) -> [CGRect] {
+            if view.identifier?.rawValue == "drawer-resource-row", !view.visibleRect.isEmpty {
+                return [view.convert(view.bounds, to: content)]
+            }
+            return view.subviews.flatMap(frames)
+        }
+        func checkShelf(_ width: CGFloat, columns: Int, name: String) throws {
+            window.setContentSize(NSSize(width: width, height: 480))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            let cards = frames(content)
+            try capture(content, name: name)
+            let xs = Set(cards.map { $0.minX.rounded() }).sorted()
+            precondition(cards.count >= 2 && xs.count == columns, "\(name) \(cards)")
+            precondition(cards.allSatisfy { abs($0.height - 42) < 1 })
+            precondition(columns == 1 || abs(xs[1] - xs[0] - cards[0].width - 8) < 1)
+        }
+        prefs.set(42.0, forKey: NHDrawerRows.heightKey)
+        prefs.set("Compact", forKey: "drawerPresentation")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        try checkShelf(1128, columns: 2, name: "compact-terminals")
+        let drawer = workspace.drawer!
+        let group = try drawer.createTab(title: "Compact group")
+        for id in [first, background.id] { try drawer.linkResource(.init("terminal", id), to: group) }
+        prefs.set(false, forKey: NHDrawerRows.previewKey)
+        try checkShelf(1128, columns: 2, name: "compact-group")
+        try checkShelf(620, columns: 1, name: "compact-narrow")
+        prefs.set("Center", forKey: "drawerPresentation")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        try checkShelf(1128, columns: 1, name: "center-group")
+        try drawer.deleteTab(group)
+        prefs.removeObject(forKey: NHDrawerRows.heightKey)
+        prefs.removeObject(forKey: NHDrawerRows.previewKey)
+        precondition(hidden.link.hasControl && background.terminalRecord?.secret == identity)
+        print("PASS compact terminals and groups, resizing, previews and live session identity")
+    }
     try workspace.open(.init("terminal", background.id))
     wait("foreground mount") { hidden.view?.window === window }
     precondition(background.terminalRecord?.secret == identity && workspace.runtimes[background.id] === hidden)

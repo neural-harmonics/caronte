@@ -28,6 +28,8 @@ Use **Rows** to adjust row height and live previews across groups. Hover over a 
 
 Choose **Center**, **Compact**, **Left Side** or **Right Side** under **Layout**. Drag the header to reposition the drawer. Double-click it to reset placement. Caronte remembers layouts separately on each display.
 
+In **Compact**, terminals appear side by side in the library and in each group. Widen the drawer to fit more cards across or narrow it to return to one column. The other layouts keep one terminal per row.
+
 The pushpin keeps the drawer above other apps. The header’s **×** hides it. Use the menu bar icon or [assign a global shortcut](../shortcuts/README.md) to bring it back.
 
 [Panes and windows](../panes-and-windows/README.md) · [Settings](../settings/README.md) · [All guides](../README.md)

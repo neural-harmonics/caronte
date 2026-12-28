@@ -195,8 +195,13 @@ struct Drawer: View {
                     all.isEmpty ? "Create your first terminal" : "No terminals found", systemImage: "terminal"
                 )
             } else {
-                NHResourceHeader()
-                ScrollView { LazyVStack(spacing: rows.gap) { ForEach(results, id: \.self) { row($0) } } }
+                let compact = presentation == .compact
+                if !compact { NHResourceHeader() }
+                ScrollView {
+                    NHDrawerGrid(compact: compact) {
+                        ForEach(results, id: \.self) { row($0).nhCompactCardOutline(compact) }
+                    }
+                }
             }
         }.padding(12)
     }
