@@ -10,12 +10,22 @@ import TerminalKit
 @testable import CaronteApp
 
 @MainActor func run() throws {
+    setbuf(stdout, nil)
     let home = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath().path
     let directory = Shell().recordDirectory.resolvingSymlinksInPath().path
     precondition(directory.hasPrefix(home + "/"), "\(directory) outside \(home)")
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
+    if let expected = ProcessInfo.processInfo.environment["CARONTE_EXPECT_SETTINGS_FRAME"] {
+        let workspace = Workspace(file: URL(fileURLWithPath: home).appendingPathComponent("relaunch/workspace.json"))
+        workspace.showSettings(Providers())
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let panel = workspace.settingsWindow!
+        precondition(panel.frame == NSRectFromString(expected), "Relaunch expected \(expected), got \(panel.frame)")
+        panel.performClose(nil)
+        return
+    }
     let primary = DrawerShortcut {}
     let competing = DrawerShortcut {}
     precondition(primary.current == nil && competing.current == nil)
@@ -73,6 +83,8 @@ import TerminalKit
         let editor = workspace.editorWindow!
         wait("visible editor") { editor.isVisible && editor.contentView?.window === editor }
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        let editorMinimum = NSSize(width: 560, height: 420)
+        precondition(editor.minSize == editorMinimum)
         let start = editor.frame
         editor.setFrameOrigin(NSPoint(x: start.minX + 8, y: start.minY))
         func findGrip(_ view: NSView) -> NHResizeHandle.Grip? {
@@ -84,9 +96,9 @@ import TerminalKit
         }
         let grip = findGrip(editor.contentView!)!
         let origin = grip.convert(NSPoint(x: grip.bounds.midX, y: grip.bounds.midY), to: nil)
-        func resizeEvent(_ type: NSEvent.EventType, _ point: NSPoint) -> NSEvent {
+        func resizeEvent(_ type: NSEvent.EventType, _ point: NSPoint, in panel: NSWindow = editor) -> NSEvent {
             NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: editor.windowNumber,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                 context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
         }
         let target = NSPoint(x: origin.x + 760 - start.width, y: origin.y + start.height - 480)
@@ -135,12 +147,211 @@ import TerminalKit
         precondition(reopened !== editor && reopened.frame == resized, "Expected \(resized), restored \(reopened.frame)")
         closeUnchanged(reopened)
         wait("reopened editor closed") { workspace.editorWindow == nil }
+        let editorArea = editor.screen?.visibleFrame ?? window.screen!.visibleFrame
+        let tall = NSRect(x: editorArea.minX + 10, y: editorArea.minY + 10, width: min(1090, editorArea.width - 40), height: min(888, editorArea.height - 40))
+        for editing in [true, false] {
+            let shell = editing ? workspace.saved.shells[first]! : Shell()
+            workspace.editTerminal(shell)
+            let panel = workspace.editorWindow!
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            let frame = editing ? tall : NSRect(origin: tall.origin, size: editorMinimum)
+            panel.setFrame(frame, display: true)
+            NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: panel)
+            closeUnchanged(panel)
+            workspace.editTerminal(shell)
+            let restored = workspace.editorWindow!
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            precondition(restored.minSize == editorMinimum && restored.frame == frame, "Expected \(frame), got \(restored.frame)")
+            precondition(restored.contentView?.subviews.first?.frame.size == frame.size)
+            closeUnchanged(restored)
+        }
+        print("PASS independent new and edit window heights and 560 × 420 minimum")
         print("PASS live Standard and Mini bars, editor move, resize, refocus, close and frame restoration")
+        let defaults = UserDefaults.standard
+        let sizeKey = "detached.size.Caronte.settings"
+        let keys = [sizeKey, "window.position.Caronte.settings", "NSWindow Frame Caronte.settings"]
+        let previous = keys.map { defaults.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, previous) { defaults.set(value, forKey: key) } }
+        for key in keys { defaults.removeObject(forKey: key) }
+        workspace.showSettings(providers)
+        let settings = workspace.settingsWindow!
+        wait("settings header") { settings.isVisible && dragHeight(settings.contentView!) != nil }
+        let area = settings.screen!.visibleFrame
+        let minimum = NSSize(width: min(660, area.width), height: min(470, area.height))
+        let initial = settings.frame
+        precondition(settings.minSize == minimum && initial.size == minimum, "First open \(initial), min \(settings.minSize)")
+        precondition(abs(initial.midX - area.midX) <= 1 && abs(initial.midY - area.midY) <= 1)
+        precondition(workspace.settingsPage == .appearance)
+        let pages = SettingsTab.allCases.flatMap(\.pages)
+        precondition(pages == [.appearance, .drawer, .shortcuts, .agent, .defaults, .profiles, .themes, .hosts])
+        for tab in SettingsTab.allCases {
+            for page in tab.pages {
+                workspace.showSettings(providers, page: page)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                precondition(workspace.settingsWindow === settings && workspace.settingsPage == page && page.tab == tab)
+                precondition(settings.frame == initial && settings.minSize == minimum)
+            }
+        }
+        workspace.showSettings(providers, page: .profiles, profile: workspace.saved.profiles[1].id)
+        wait("profile deep link") { workspace.profileToEdit == nil && workspace.settingsPage == .profiles }
+        workspace.showSettings(providers, page: .drawer)
+        workspace.showSettings(providers)
+        precondition(workspace.settingsPage == .drawer && a.hasControl)
+        print("PASS all Settings destinations, profile and drawer routes, and refocus")
+        precondition(!settings.styleMask.contains(.titled) && settings.styleMask.contains(.resizable))
+        let handle = findGrip(settings.contentView!)!
+        let corner = handle.convert(NSPoint(x: handle.bounds.midX, y: handle.bounds.midY), to: nil)
+        let smaller = NSPoint(x: corner.x - 150, y: corner.y + 120)
+        handle.mouseDown(with: resizeEvent(.leftMouseDown, corner, in: settings))
+        handle.mouseDragged(with: resizeEvent(.leftMouseDragged, smaller, in: settings))
+        handle.mouseUp(with: resizeEvent(.leftMouseUp, smaller, in: settings))
+        precondition(settings.frame == initial, "Corner handle allowed shrinking below the minimum")
+        print("PASS Settings first open centered at minimum size, native minimum and resize handle")
+        let frame = CGRect(x: area.minX + 50, y: area.maxY - 580, width: 740, height: 540)
+        settings.setFrame(frame, display: true)
+        NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: settings)
+        precondition(defaults.array(forKey: sizeKey) as? [Double] == [740, 540])
+        for style in NHDragBarStyle.allCases {
+            UserDefaults.standard.set(style.rawValue, forKey: "dragBarStyle")
+            wait("settings " + style.rawValue) { dragHeight(settings.contentView!) == style.height }
+        }
+        UserDefaults.standard.set(previousSize, forKey: "dragBarStyle")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let drawerFrame = window.frame
+        func dragRegion(_ view: NSView) -> NHWindowDragRegion.DragView? {
+            if let drag = view as? NHWindowDragRegion.DragView { return drag }
+            return view.subviews.lazy.compactMap(dragRegion).first
+        }
+        let bar = dragRegion(settings.contentView!)!
+        let point = bar.convert(NSPoint(x: bar.bounds.midX, y: bar.bounds.midY), to: nil)
+        func dragEvent(_ type: NSEvent.EventType, _ location: NSPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: settings.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        }
+        bar.mouseDown(with: dragEvent(.leftMouseDown, point))
+        bar.mouseDragged(with: dragEvent(.leftMouseDragged, CGPoint(x: point.x + 18, y: point.y - 20)))
+        bar.mouseUp(with: dragEvent(.leftMouseUp, point))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let moved = settings.frame
+        precondition(moved == frame.offsetBy(dx: 18, dy: -20), "Settings moved to \(moved)")
+        workspace.showSettings(providers)
+        precondition(workspace.settingsWindow === settings && settings.frame == moved)
+        settings.performClose(nil)
+        precondition(workspace.settingsWindow == nil)
+        workspace.showSettings(providers)
+        let restored = workspace.settingsWindow!
+        wait("restored Settings") { restored.isVisible && restored.frame == moved }
+        precondition(restored !== settings && a.hasControl && workspace.settingsPage == .appearance)
+        precondition(window.frame == drawerFrame, "Drawer changed from \(drawerFrame) to \(window.frame)")
+        restored.performClose(nil)
+        let child = Process()
+        child.executableURL = Bundle.main.executableURL
+        child.arguments = [home, "-mode", "System"]
+        var environment = ProcessInfo.processInfo.environment
+        environment["CARONTE_EXPECT_SETTINGS_FRAME"] = NSStringFromRect(moved)
+        child.environment = environment
+        try child.run()
+        child.waitUntilExit()
+        precondition(child.terminationStatus == 0)
+        defaults.set([848, 406], forKey: sizeKey)
+        workspace.showSettings(providers)
+        let repaired = workspace.settingsWindow!
+        let width = min(848, area.width)
+        let expected = NSRect(x: min(moved.minX, area.maxX - width), y: moved.maxY - 470, width: width, height: 470)
+        precondition(repaired.frame == expected, "Old size expected \(expected), got \(repaired.frame)")
+        let movedOnly = expected.offsetBy(dx: 0, dy: 12)
+        repaired.setFrameOrigin(movedOnly.origin)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        repaired.performClose(nil)
+        workspace.showSettings(providers)
+        let movedPanel = workspace.settingsWindow!
+        precondition(movedPanel.frame == movedOnly)
+        let resizedOnly = NSRect(x: movedOnly.minX, y: movedOnly.maxY - 500, width: 720, height: 500)
+        movedPanel.setFrame(resizedOnly, display: true)
+        NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: movedPanel)
+        movedPanel.performClose(nil)
+        workspace.showSettings(providers)
+        precondition(workspace.settingsWindow?.frame == resizedOnly)
+        workspace.settingsWindow?.performClose(nil)
+        print("PASS Settings move-only and resize-only restoration")
+        print("PASS Settings persisted across processes and restored an undersized save at the minimum height")
+        print("PASS independent Settings header, resize, move, refocus and reopen")
+    }
+    func checkToolbar(_ host: NSWindow, detached: Bool, name: String) throws {
+        let content = host.contentView!
+        func marker(_ view: NSView, _ symbol: String) -> NSView? {
+            if view.identifier?.rawValue == "drawer-toolbar-" + symbol { return view }
+            for child in view.subviews {
+                if let found = marker(child, symbol) { return found }
+            }
+            return nil
+        }
+        let action = detached ? "arrow.down.left.square" : "arrow.up.right.square"
+        wait(name) { marker(content, action) != nil }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        content.layoutSubtreeIfNeeded()
+        precondition(host.toolbar == nil)
+        func rect(_ symbol: String) -> CGRect {
+            let item = marker(content, symbol)!
+            return item.convert(item.bounds, to: nil)
+        }
+        let buttons = ["rectangle.grid.2x2", "network", "rectangle.split.2x1", "rectangle.split.1x2",
+                       "magnifyingglass", "sparkles", action].map(rect)
+        for (index, frame) in buttons.enumerated() {
+            precondition(frame.width > 0 && abs(frame.midY - buttons[0].midY) < 1)
+            precondition(!buttons.prefix(index).contains { $0.intersects(frame) })
+        }
+        if !detached { precondition(rect("chevron.left").minY > buttons[0].maxY) }
+        if let path = ProcessInfo.processInfo.environment["CARONTE_TOOLBAR_CAPTURE_DIR"] {
+            let directory = URL(fileURLWithPath: path)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            guard let image = content.bitmapImageRepForCachingDisplay(in: content.bounds) else {
+                throw CocoaError(.fileWriteUnknown, userInfo: [NSDebugDescriptionErrorKey: "Capture \(name) \(content.bounds)"])
+            }
+            content.cacheDisplay(in: content.bounds, to: image)
+            guard let data = image.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+            try data.write(to: directory.appendingPathComponent(name + ".png"))
+        }
     }
     let runtime = workspace.runtimes[first]
+    try checkToolbar(window, detached: false, name: "docked")
+    if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
+        for mode in NHDrawerPresentation.allCases {
+            UserDefaults.standard.set(mode.rawValue, forKey: "drawerPresentation")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+            window.setContentSize(NSSize(width: 620, height: 420))
+            try checkToolbar(window, detached: false, name: "minimum-" + mode.rawValue)
+        }
+        UserDefaults.standard.set("Center", forKey: "drawerPresentation")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+        window.setContentSize(NSSize(width: 1000, height: 660))
+    }
+    UserDefaults.standard.set(true, forKey: "drawerAboveApps")
+    wait("pinned drawer") { window.level == .floating }
+    let drawerHadFocus = app.isActive && window.isKeyWindow
     workspace.detach(providers)
     wait("detached owner") { runtime?.view?.window === workspace.terminalWindow && workspace.detached }
     let firstWindow = workspace.terminalWindow!
+    try checkToolbar(firstWindow, detached: true, name: "detached")
+    if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
+        if drawerHadFocus || app.isActive {
+            wait("detached keyboard focus") { firstWindow.isKeyWindow }
+            precondition(firstWindow.level.rawValue > window.level.rawValue)
+            precondition(firstWindow.firstResponder === runtime?.view)
+            print("PASS pinned foreground and keyboard focus")
+        } else {
+            print("SKIP foreground and keyboard focus because the fixture is inactive")
+        }
+        let original = firstWindow.frame
+        precondition(firstWindow.minSize == NSSize(width: 580, height: 420), "min \(firstWindow.minSize), content \(firstWindow.contentMinSize)")
+        firstWindow.setFrame(NSRect(origin: original.origin, size: firstWindow.minSize), display: true)
+        try checkToolbar(firstWindow, detached: true, name: "minimum-detached")
+        firstWindow.setFrame(original, display: true)
+        print("PASS minimum toolbar sizes")
+    }
+    UserDefaults.standard.set(false, forKey: "drawerAboveApps")
+    wait("unpinned drawer") { window.level == .normal }
     let separate = Shell(name: "Independent", folder: home, executable: "/bin/bash")
     try workspace.saveShell(separate, original: nil)
     let extra = workspace.runtimes[separate.id]!
@@ -156,12 +367,56 @@ import TerminalKit
     workspace.execute(workspace.confirmation(.close, for: separate.id)!)
     wait("independent shell exit") { separate.terminalRecord == nil }
     workspace.terminalWindow?.performClose(nil)
-    try workspace.delete(separate)
+    try finishTerminal(workspace, workspace.terminalRequest(.delete, for: separate))
     try workspace.dock(.init("terminal", first))
     wait("docked owner") { !workspace.detached && runtime?.view?.window === window }
     precondition(workspace.runtimes[first] === runtime && a.hasControl)
     precondition(workspace.saved.shells[first]!.terminalRecord?.secret == firstSecret)
-    print("PASS detach and dock preserve the runtime and shell session")
+    workspace.saved.shelf = true
+    let history = workspace.drawer?.state.current
+    let area = firstWindow.screen?.visibleFrame ?? window.screen!.visibleFrame
+    var expected = CGRect(x: area.minX + 90, y: area.maxY - 530, width: 690, height: 480)
+    func checkRestored(_ floating: NSWindow) {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        precondition(floating.frame == expected, "Expected \(expected), got \(floating.frame)")
+        precondition(floating.contentView!.bounds.size == expected.size)
+    }
+    for cycle in 0..<3 {
+        try workspace.detach(.init("terminal", first), providers: providers)
+        let floating = workspace.terminalWindow!
+        wait("row detach") { runtime?.view?.window === floating }
+        if cycle == 0 {
+            floating.setFrame(expected, display: true)
+            NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: floating)
+        }
+        checkRestored(floating)
+        if cycle == 1 {
+            expected = expected.offsetBy(dx: 20, dy: -30)
+            floating.setFrameOrigin(expected.origin)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+        try workspace.detach(.init("terminal", first), providers: providers)
+        precondition(workspace.windows.count == 1 && workspace.terminalWindow === floating)
+        precondition(workspace.saved.shelf == true && workspace.drawer?.state.current == history)
+        floating.performClose(nil)
+        precondition(workspace.saved.shelf == true && a.hasControl)
+    }
+    try workspace.open(.init("terminal", first))
+    wait("reopen after detach") { runtime?.view?.window === window }
+    precondition(workspace.saved.shells[first]!.terminalRecord?.secret == firstSecret)
+    let route = workspace.drawer?.state.current
+    for _ in 0..<3 {
+        workspace.detach(providers)
+        wait("detach layout") { workspace.detached && runtime?.view?.window === workspace.terminalWindow }
+        let floating = workspace.terminalWindow!
+        checkRestored(floating)
+        // Temporary vertical expansion during docking must not become the saved height.
+        floating.setFrame(CGRect(x: expected.minX, y: area.minY, width: expected.width, height: area.height), display: true)
+        try workspace.dock(.init("layout", workspace.saved.layout.id))
+        wait("dock layout") { runtime?.view?.window === window }
+        precondition(workspace.drawer?.state.current == route && a.hasControl)
+    }
+    print("PASS inline terminal controls, repeated row detach, dock and session continuity")
     a.view!.send(txt: "printf 'αβγ-%d\\n' 123\r")
     wait("unicode") { a.screenText.contains("αβγ-123") && a.promptReady }
     let preview = NSHostingView(
@@ -185,7 +440,41 @@ import TerminalKit
     a.finder.update("αβγ-123")
     precondition(!a.finder.missing)
     a.finder.close()
-    workspace.split(beside: first, right: true, profile: workspace.saved.profiles[1].id)
+    func menu(_ id: UUID, throughWindow: Bool = false) -> NSMenu {
+        let shell = workspace.runtimes[id]!.view!
+        let window = shell.window!
+        let event = NSEvent.mouseEvent(with: .rightMouseDown, location: shell.convert(NSPoint(x: 30, y: 30), to: nil),
+            modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        if !throughWindow { return shell.menu(for: event)! }
+        @MainActor final class Tracking { var menu: NSMenu? }
+        let tracking = Tracking()
+        let observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification,
+            object: nil, queue: .main) { note in
+            MainActor.assumeIsolated {
+                guard let menu = note.object as? NSMenu else { return }
+                tracking.menu = menu
+                let timer = Timer(timeInterval: 0.1, repeats: false) { _ in
+                    MainActor.assumeIsolated { menu.cancelTracking() }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        window.sendEvent(event)
+        guard let menu = tracking.menu else { preconditionFailure("Missing right-click menu") }
+        return menu
+    }
+    func chooseMenu(_ menu: NSMenu, _ title: String) {
+        let index = menu.indexOfItem(withTitle: title)
+        precondition(index >= 0 && menu.items[index].isEnabled, title)
+        menu.performActionForItem(at: index)
+    }
+
+    precondition(menu(first).item(withTitle: "Maximize Pane")?.isEnabled == false)
+    let split = menu(first).item(withTitle: "Split Pane")!.submenu!
+    chooseMenu(split.item(withTitle: "Split Right with Profile")!.submenu!, "Monitoring")
+
     let second = workspace.saved.layout.focus
     let b = workspace.active!
     wait("split") { b.hasControl && b.promptReady && a.view?.window === window }
@@ -193,6 +482,80 @@ import TerminalKit
     wait("profile") { (b.view as? ShellView)?.paneStyle?.profile.name == "Monitoring" }
     precondition(Workspace().saved.layout == workspace.saved.layout)
     print("PASS provider-free shell, Unicode, search, split and saved pane profile")
+    precondition(workspace.saved.shells.count == 1 && workspace.resources == [.init("terminal", first)])
+    precondition(workspace.saved.paneShell(second)?.startupCommand == nil)
+    precondition(window.makeFirstResponder(b.view))
+    workspace.focusPane(second)
+    let actions = menu(first, throughWindow: true)
+    precondition(actions.items.map { $0.isSeparatorItem ? "-" : $0.title } == [
+        "Copy", "Paste", "Select All", "Find…", "-", "Explain Screen", "Terminal Agent", "-",
+        "Split Pane", "Maximize Pane", "-", "Profile", "Terminal Settings…", "-", "Close Pane"])
+    precondition(actions.item(withTitle: "Close Pane")?.keyEquivalent == "w")
+    precondition(actions.item(withTitle: "Copy")?.isEnabled == false)
+    chooseMenu(actions, "Terminal Agent")
+    precondition(a.showAgent && !b.showAgent)
+    a.toggleAgent()
+    chooseMenu(menu(first), "Find…")
+    precondition(a.finder.visible && !b.finder.visible)
+    a.finder.close()
+    let options = menu(second).item(withTitle: "Profile")!.submenu!
+    precondition(options.items.filter { $0.state == .on }.map(\.title) == ["Monitoring"])
+    chooseMenu(options, "Paper")
+    precondition(workspace.saved.style(second).profile.name == "Paper" && workspace.saved.style(first).profile.name != "Paper")
+    chooseMenu(menu(second).item(withTitle: "Profile")!.submenu!, "Use Terminal Default")
+    precondition(workspace.saved.layout.state(second).profile == nil)
+    chooseMenu(options, "Monitoring")
+    chooseMenu(menu(first), "Maximize Pane")
+    wait("maximize") { b.view?.window == nil && a.view?.window === window }
+    precondition(b.hasControl && a.hasControl && workspace.saved.layout.tree.terminals == [first, second])
+    chooseMenu(menu(first), "Restore Pane")
+    wait("restore") { a.view?.window === window && b.view?.window === window }
+    precondition(a.screenText.contains("preview-456") && workspace.saved.shells[first]?.terminalRecord?.secret == firstSecret)
+    if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
+        chooseMenu(menu(second), "Terminal Settings…")
+        wait("terminal settings from child") { workspace.editorWindow?.title == "Edit Terminal" }
+        workspace.editorWindow?.close()
+        chooseMenu(menu(second).item(withTitle: "Profile")!.submenu!, "Edit Current Profile…")
+        precondition(workspace.settingsPage == .profiles && workspace.profileToEdit == workspace.saved.profiles[1].id)
+        workspace.settingsWindow?.close()
+    }
+    print("PASS right-click on sibling, pane-specific agent, Find, profile, settings, maximize and restore")
+
+    func closeKey(_ id: UUID, shift: Bool) {
+        workspace.focusPane(id)
+        let view = workspace.runtimes[id]!.view!
+        precondition(window.makeFirstResponder(view))
+        let flags: NSEvent.ModifierFlags = shift ? [.command, .shift] : .command
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            characters: "w", charactersIgnoringModifiers: "w", isARepeat: false, keyCode: UInt16(kVK_ANSI_W))!
+        precondition(event.window === window)
+        precondition(window.performKeyEquivalent(with: event), "Close key equivalent not handled")
+        precondition(workspace.issue == nil, workspace.issue ?? "")
+        if let request = workspace.confirm {
+            precondition(request.shell.id == id)
+            workspace.confirm = nil
+            workspace.execute(request)
+        }
+        wait("Close Pane key, shift=\(shift)") { workspace.runtimes[id] == nil }
+    }
+    chooseMenu(menu(second).item(withTitle: "Split Pane")!.submenu!, "Split Down")
+    let third = workspace.saved.layout.focus
+    wait("third") { workspace.runtimes[third]?.link.hasControl == true && workspace.runtimes[third]?.link.promptReady == true }
+    chooseMenu(menu(first).item(withTitle: "Split Pane")!.submenu!, "Split Down")
+    let fourth = workspace.saved.layout.focus
+    wait("fourth") { workspace.runtimes[fourth]?.link.hasControl == true && workspace.runtimes[fourth]?.link.promptReady == true }
+    precondition(workspace.saved.layout.state(third).profile == workspace.saved.profiles[1].id)
+    precondition(Drawer(workspace: workspace, service: workspace.drawer!).results == [.init("terminal", first)])
+    precondition(workspace.quitTargets.count == 4 && Workspace().saved.layout == workspace.saved.layout)
+    try workspace.open(.init("terminal", first))
+    precondition(workspace.saved.layout.focus == fourth)
+    closeKey(fourth, shift: false)
+    precondition(workspace.saved.layout.focus == first && a.hasControl)
+    closeKey(third, shift: true)
+    precondition(workspace.saved.layout.focus == second && b.hasControl)
+    print("PASS four panes in one row, both close shortcuts and nearest surviving sibling")
+
     for name in ["Claude", "Codex"] {
         let agent = a.agent
         a.showAgent = true
@@ -253,6 +616,11 @@ import TerminalKit
                 && b.view?.window === workspace.terminalWindow
         }
         precondition(a.agent === agent && agent.proposal?.id == proposal.id)
+        chooseMenu(menu(second), "Maximize Pane")
+        wait("hidden approval pane") { a.view?.window == nil && b.view?.window === workspace.terminalWindow }
+        precondition(agent.proposal?.id == proposal.id && agent.request == "Keep my draft while docking.")
+        chooseMenu(menu(second), "Restore Pane")
+        wait("restored approval pane") { a.view?.window === workspace.terminalWindow }
         workspace.terminalWindow?.performClose(nil)
         try workspace.open(.init("terminal", first))
         wait("pending approval after docking") { a.view?.window === window && b.view?.window === window }
@@ -342,12 +710,326 @@ import TerminalKit
     precondition(choose(.alertThirdButtonReturn) == .terminateCancel)
     precondition(choose(.alertFirstButtonReturn) == .terminateNow)
     precondition(answer == nil && requests.allSatisfy { workspace.currentLink(for: $0)?.hasControl == true })
-    precondition(choose(.alertSecondButtonReturn) == .terminateLater)
+    // One unopened shell, one controlled sibling and one detached pane in the same quit.
+    workspace.detach(providers)
+    wait("detached quit target") { hidden.view?.window === workspace.terminalWindow }
+    workspace.replace(second)
+    let mixed = [first, background.id, second].map { workspace.confirmation(.close, for: $0)! }
+    precondition(workspace.runtimes[second]?.task == nil)
+    precondition(delegate.resolve(.alertSecondButtonReturn, workspace: workspace, requests: requests,
+        recover: { failure in
+            precondition(!failure.beganStopping && failure.details.count == 1)
+            return .cancel
+        }) { answer = $0 } == .terminateLater)
+    wait("changed lease rejected") { answer != nil }
+    precondition(answer == false && mixed.allSatisfy { $0.shell.terminalRecord == $0.record })
+    answer = nil
+    precondition(delegate.resolve(.alertSecondButtonReturn, workspace: workspace, requests: mixed,
+        recover: { fatalError("Mixed shutdown failed: \($0.details)") }) { answer = $0 } == .terminateLater)
     wait("quit reply") { answer != nil }
     precondition(answer == true && requests.allSatisfy { $0.shell.terminalRecord == nil })
     print("PASS Cancel and Keep Running preserve all shells, End Sessions awaits all exits")
+    workspace.terminalWindow?.performClose(nil)
     window.close()
     print("PASS same session after remount and explicit stop")
+    try sshStart(home: home, wait: wait)
+    try stopAndDelete(home: home, wait: wait)
+    try paneLifecycle(home: home, wait: wait)
+    try quitAfterRelaunch(home: home, wait: wait)
+}
+
+@MainActor func finishTerminal(_ workspace: Workspace, _ request: Workspace.TerminalRequest) throws {
+    var result: Result<Void, Error>?
+    Task {
+        do {
+            try await workspace.endTerminal(request)
+            result = .success(())
+        } catch { result = .failure(error) }
+    }
+    let deadline = Date().addingTimeInterval(20)
+    while result == nil {
+        precondition(Date() < deadline, "Timed out ending terminal")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+    }
+    try result!.get()
+    precondition(workspace.endingTerminals.isEmpty)
+}
+
+@MainActor func sshStart(home: String, wait: (String, () -> Bool) -> Void) throws {
+    let workspace = Workspace(file: URL(fileURLWithPath: home).appendingPathComponent("ssh/workspace.json"))
+    let host = try SSHHost("demo.invalid")
+    let shell = Shell(remote: host, folder: "~", executable: "", integration: false, notifications: false)
+    try workspace.saveShell(shell, original: nil)
+    workspace.saved.shelf = true
+    func status() -> NHTerminalShelfStatus {
+        let runtime = workspace.runtimes[shell.id]!
+        let saved = workspace.saved.shells[shell.id]!
+        return RuntimeStatus(shell: saved, runtime: runtime, running: workspace.hasSessions(workspace.saved.layout),
+            start: { workspace.startInBackground(saved) }).status
+    }
+    try workspace.forget(host)
+    guard case .shell("SSH unavailable") = status() else { fatalError("Forgotten host can start") }
+    workspace.startInBackground(workspace.saved.shells[shell.id]!)
+    precondition(workspace.runtimes[shell.id]?.task == nil)
+    try workspace.remember(host)
+    let runtime = workspace.runtimes[shell.id]!
+    runtime.link.daemonURL = URL(fileURLWithPath: "Tests/ssh_prompt.py")
+    guard case .start(false, let start) = status() else { fatalError("Missing Start for SSH") }
+    start()
+    let task = runtime.task
+    start()
+    precondition(task != nil && runtime.task == task)
+    wait("SSH prompt") { runtime.link.hasControl && runtime.link.readiness == .authentication }
+    guard case .shell("Needs input") = status() else { fatalError("Missing SSH login prompt status") }
+    let identity = shell.terminalRecord!.secret
+    start()
+    precondition(workspace.saved.shelf == true && runtime.view?.window == nil)
+    try workspace.open(.init("terminal", shell.id))
+    let window = NSWindow(contentRect: NSRect(x: 50, y: 50, width: 800, height: 500),
+        styleMask: [.titled], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = NSHostingView(rootView: WorkspaceView(workspace: workspace).environmentObject(Providers()))
+    window.orderFront(nil)
+    wait("mounted SSH prompt") { runtime.view?.window === window }
+    precondition(runtime.link.screenText.contains("Password:") && shell.terminalRecord?.secret == identity)
+    workspace.saved.shelf = true
+    window.close()
+    window.contentView = nil
+    wait("hidden SSH prompt") { runtime.view?.window == nil }
+    runtime.view!.send(txt: "\r")
+    wait("SSH failed") { workspace.runtimes[shell.id] !== runtime && shell.terminalRecord == nil }
+    precondition(workspace.issue?.contains("SSH ended") == true)
+    guard case .start = status() else { fatalError("Missing retry after SSH exit") }
+    print("PASS SSH Start, unavailable host, duplicate prevention, simulated login prompt, Open and retry")
+}
+
+@MainActor func stopAndDelete(home: String, wait: (String, () -> Bool) -> Void) throws {
+    let source = URL(fileURLWithPath: home).appendingPathComponent("stop/workspace.json")
+    let workspace = Workspace(file: source)
+    let providers = Providers()
+    let other = Shell(name: "Leave running", folder: home, executable: "/bin/bash")
+    try workspace.saveShell(other, original: nil)
+    workspace.saved.shelf = true
+    workspace.startInBackground(other)
+    wait("unrelated shell") { workspace.runtimes[other.id]?.link.hasControl == true }
+    let identity = other.terminalRecord!.secret
+
+    let shell = Shell(name: "Stop together", folder: home, executable: "/bin/bash")
+    let resource = NHDrawerResourceID("terminal", shell.id)
+    let group = try workspace.drawer!.createTab(title: "Work")
+    try workspace.finishEditing(shell, original: nil, existing: false, group: group)
+    let pin = try workspace.drawer!.createTab(title: shell.title, destination: .resource(resource), placement: .pinned)
+    workspace.detach(providers)
+    wait("detached terminal") { workspace.runtimes[shell.id]?.link.hasControl == true }
+    let stale = try workspace.terminalRequest(.delete, for: shell)
+    workspace.split(beside: shell.id, right: true)
+    let child = workspace.saved.layout.focus
+    wait("detached split") { workspace.runtimes[child]?.link.hasControl == true }
+    do {
+        try finishTerminal(workspace, stale)
+        preconditionFailure("Stopped a new pane outside the original confirmation")
+    } catch { precondition(workspace.quitTargets.count == 3) }
+    workspace.toggleMaximize(child)
+    let stop = try workspace.terminalRequest(.stop, for: shell)
+    precondition(stop.sessions.count == 2)
+    try finishTerminal(workspace, stop)
+    precondition(stop.sessions.allSatisfy { $0.shell.terminalRecord == nil })
+    precondition(workspace.windows.isEmpty && workspace.maximized.isEmpty)
+    precondition(workspace.saved.shells[shell.id] == shell && workspace.saved.layout.tree == .pane(shell.id))
+    precondition(workspace.drawer!.state.tabs.contains { $0.id == pin })
+    precondition(workspace.drawer!.state.tabs.first { $0.id == group }?.members == [resource])
+    precondition(other.terminalRecord?.secret == identity && workspace.quitTargets == [other])
+    print("PASS Stop Terminal covers maximized and hidden panes, preserves groups, pins and unrelated shells")
+
+    try workspace.detach(resource, providers: providers)
+    wait("reopen stopped terminal") { workspace.runtimes[shell.id]?.link.hasControl == true }
+    workspace.split(beside: shell.id, right: false)
+    let split = workspace.saved.layout.focus
+    wait("reopened split") { workspace.runtimes[split]?.link.hasControl == true }
+    workspace.terminalWindow!.performClose(nil)
+    for id in [shell.id, split, other.id] { workspace.replace(id) }
+    let restored = Workspace(file: source)
+    let deletion = try restored.terminalRequest(.delete, for: shell)
+    precondition(deletion.sessions.count == 2)
+    let socket = URL(fileURLWithPath: restored.saved.paneShell(split)!.terminalRecord!.socket)
+    let offline = socket.appendingPathExtension("offline")
+    let fm = FileManager.default
+    try fm.moveItem(at: socket, to: offline)
+    defer { if fm.fileExists(atPath: offline.path) { try? fm.moveItem(at: offline, to: socket) } }
+    do {
+        try finishTerminal(restored, deletion)
+        preconditionFailure("Deleted a terminal with an unreachable pane")
+    } catch {
+        precondition(error.localizedDescription.contains(String(split.uuidString.prefix(6))))
+        precondition(deletion.sessions.allSatisfy { $0.shell.terminalRecord == $0.record })
+        precondition(restored.saved.shells[shell.id] == shell && restored.endingTerminals.isEmpty)
+    }
+    try fm.moveItem(at: offline, to: socket)
+    try finishTerminal(restored, restored.terminalRequest(.delete, for: shell))
+    precondition(deletion.sessions.allSatisfy { $0.shell.terminalRecord == nil })
+    precondition(restored.saved.shells[shell.id] == nil && restored.runtimes[split] == nil)
+    precondition(other.terminalRecord?.secret == identity && restored.quitTargets == [other])
+    let reopened = Workspace(file: source)
+    precondition(reopened.saved.shells == [other.id: other])
+    precondition(!reopened.drawer!.state.tabs.contains { $0.id == pin || $0.members.contains(resource) })
+    try finishTerminal(reopened, reopened.terminalRequest(.delete, for: other))
+    precondition(other.terminalRecord == nil && reopened.saved.shells.isEmpty)
+    print("PASS Delete Terminal checks unopened panes, blocks on an unreachable pane and removes group links and pins")
+}
+
+@MainActor func paneLifecycle(home: String, wait: (String, () -> Bool) -> Void) throws {
+    let source = URL(fileURLWithPath: home).appendingPathComponent("panes/workspace.json")
+    let providers = Providers()
+    let original = Workspace(file: source)
+    let shell = Shell(name: "Development", folder: home, executable: "/bin/bash")
+    let resource = NHDrawerResourceID("terminal", shell.id)
+    try original.saveShell(shell, original: nil)
+    original.detach(providers)
+    let first = original.runtimes[shell.id]!.link
+    wait("root pane") { first.hasControl && first.promptReady }
+    let identity = shell.terminalRecord!.secret
+    first.view!.send(txt: "mkdir -p child; cd child\r")
+    wait("changed directory") { first.promptReady && first.activity.directory?.hasSuffix("/child") == true }
+    original.split(beside: shell.id, right: true)
+    let other = original.saved.layout.focus
+    let second = original.runtimes[other]!.link
+    wait("second pane in current directory") {
+        second.hasControl && second.promptReady && second.activity.directory?.hasSuffix("/child") == true
+    }
+    let sibling = original.saved.paneShell(other)!
+    var edited = original.saved
+    edited.shells[shell.id]?.startupCommand = "echo only-on-root"
+    precondition(edited.paneShell(other)?.startupCommand == nil)
+    precondition(edited.paneShell(shell.id)?.startupCommand == "echo only-on-root")
+    let siblingIdentity = sibling.terminalRecord!.secret
+    if case .split(let divider, _, _, _, _) = original.saved.layout.tree {
+        original.saved.layout.tree.divide(divider, fraction: 0.37)
+    }
+    let arrangement = original.saved.layout
+    original.terminalWindow!.performClose(nil)
+    precondition(original.saved.shelf == true && first.hasControl && second.hasControl)
+    original.replace(shell.id)
+    original.replace(other)
+    // Include a third leaf that ended while the app was away.
+    original.split(beside: other, right: false)
+    let ended = original.saved.layout.focus
+    let restored = Workspace(file: source)
+    precondition(restored.saved.layout == arrangement && restored.quitTargets.count == 2)
+    precondition(restored.runtimes[ended] == nil)
+    try restored.detach(resource, providers: providers)
+    let root = restored.runtimes[shell.id]!.link
+    let survivor = restored.runtimes[other]!.link
+    wait("reattach both") { root.hasControl && survivor.hasControl }
+    precondition(shell.terminalRecord?.secret == identity && sibling.terminalRecord?.secret == siblingIdentity)
+    root.view!.send(txt: "read -r pending\r")
+    wait("active command") { !root.promptReady }
+    restored.closePane(shell.id)
+    precondition(restored.confirm?.shell.id == shell.id && root.hasControl && survivor.hasControl)
+    restored.confirm = nil
+    root.view!.send(txt: "done\r")
+    wait("after cancelling close") { root.promptReady }
+    root.view!.send(txt: "exit\r")
+    wait("first exit") { restored.saved.layout.tree == .pane(other) && shell.terminalRecord == nil }
+    precondition(restored.saved.layout.resource == resource && survivor.hasControl && restored.saved.layout.focus == other)
+    precondition(restored.resources == [resource] && restored.saved.shells == [shell.id: shell])
+    restored.terminalWindow!.performClose(nil)
+    try restored.detach(resource, providers: providers)
+    wait("reopen survivor") { survivor.view?.window === restored.terminalWindow }
+    precondition(sibling.terminalRecord?.secret == siblingIdentity && shell.terminalRecord == nil)
+    survivor.view!.send(txt: "exit\r")
+    wait("last exit dismisses window") { restored.windows.isEmpty && sibling.terminalRecord == nil }
+    precondition(restored.saved.shelf == true && restored.saved.layout.tree == .pane(shell.id))
+    precondition(restored.saved.layout.panes == nil && restored.quitTargets.isEmpty)
+    let fresh = Workspace(file: source)
+    try fresh.detach(resource, providers: providers)
+    let reopened = fresh.runtimes[shell.id]!.link
+    wait("one fresh shell") { reopened.hasControl && reopened.promptReady }
+    precondition(fresh.quitTargets.count == 1 && shell.terminalRecord?.secret != identity && sibling.terminalRecord == nil)
+    reopened.view!.send(txt: "exit\r")
+    wait("fresh exit") { fresh.windows.isEmpty && shell.terminalRecord == nil }
+    print("PASS reattach, directory inheritance, root exit, surviving pane, final exit and single fresh reopen")
+}
+
+@MainActor func quitAfterRelaunch(home: String, wait: (String, () -> Bool) -> Void) throws {
+    let root = URL(fileURLWithPath: home).appendingPathComponent("quit/workspace.json")
+    let original = Workspace(file: root)
+    let delegate = CaronteDelegate()
+    let closed = Shell(name: "Closed", folder: home, executable: "/bin/bash")
+    try original.saveShell(closed, original: nil, navigate: false)
+    original.saved.shelf = true
+    let stale = TerminalRecord(id: closed.id, title: closed.title, folder: home, executable: closed.executable)
+    let recordFile = closed.recordDirectory.appendingPathComponent(closed.id.uuidString)
+    try JSONEncoder().encode(stale).write(to: recordFile, options: .withoutOverwriting)
+    precondition(closed.sessionRecord == nil && original.quitTargets.isEmpty)
+    // A pre-lock daemon may still listen. Closing it leaves a refused socket and a stale record.
+    let listener = try TerminalWire.endpoint(stale.socket, listen: true)
+    defer { unlink(stale.socket) }
+    precondition(closed.sessionRecord == stale)
+    Darwin.close(listener)
+    try Data().write(to: URL(fileURLWithPath: stale.socket + ".lock"), options: .withoutOverwriting)
+    defer { unlink(stale.socket + ".lock") }
+    precondition(closed.sessionRecord == nil && closed.terminalRecord == stale && original.quitTargets.isEmpty)
+    delegate.workspace = original
+    precondition(delegate.applicationShouldTerminate(NSApp) == .terminateNow)
+    print("PASS already closed sessions with missing or refused sockets quit silently")
+
+    let exiting = Shell(name: "Exits during confirmation", folder: home, executable: "/bin/bash")
+    try original.saveShell(exiting, original: nil, navigate: false)
+    original.saved.shelf = true
+    original.startInBackground(exiting)
+    wait("launch exiting shell") { original.runtimes[exiting.id]!.link.hasControl }
+    let shells = ["Reachable", "Temporarily offline"].map { Shell(name: $0, folder: home, executable: "/bin/bash") }
+    for shell in shells {
+        try original.saveShell(shell, original: nil, navigate: false)
+        original.saved.shelf = true
+        original.startInBackground(shell)
+    }
+    wait("launch disposable sessions") { shells.allSatisfy { original.runtimes[$0.id]!.link.hasControl } }
+    for shell in shells { original.replace(shell.id) }
+
+    let restored = Workspace(file: root)
+    let requests = restored.quitTargets.map { restored.confirmation(.close, for: $0.id)! }
+    precondition(Set(requests.map { $0.shell.id }) == Set((shells + [exiting]).map(\.id)))
+    precondition(requests.allSatisfy { $0.record != nil && restored.runtimes[$0.shell.id]?.task == nil })
+    original.execute(original.confirmation(.close, for: exiting.id)!)
+    wait("shell exited while confirming") { exiting.terminalRecord == nil }
+    restored.execute(requests.first { $0.shell.id == exiting.id }!)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    precondition(restored.issue == nil && exiting.terminalRecord == nil)
+    let live = requests.filter { $0.shell.id != exiting.id }
+    // Simulate an unreachable listener without terminating either disposable daemon.
+    let socket = URL(fileURLWithPath: shells[1].terminalRecord!.socket)
+    let offline = socket.appendingPathExtension("offline")
+    let fm = FileManager.default
+    try fm.moveItem(at: socket, to: offline)
+    defer { if fm.fileExists(atPath: offline.path) { try? fm.moveItem(at: offline, to: socket) } }
+    precondition(shells[1].sessionRecord != nil && restored.quitTargets.count == 2)
+    for choice in [CaronteDelegate.Recovery.cancel, .keepRunning, .retry] {
+        var answer: Bool?
+        var failures = 0
+        let result = delegate.resolve(.alertSecondButtonReturn, workspace: restored, requests: requests,
+            recover: { failure in
+                failures += 1
+                precondition(failures == 1 && !failure.beganStopping && failure.details.count == 1)
+                precondition(failure.details[0].contains("Temporarily offline"))
+                precondition(live.allSatisfy { $0.shell.terminalRecord == $0.record })
+                if choice == .retry { try! fm.moveItem(at: offline, to: socket) }
+                return choice
+            }) { answer = $0 }
+        precondition(result == .terminateLater)
+        wait("relaunch quit reply") { answer != nil }
+        precondition(failures == 1 && answer == (choice != .cancel))
+        precondition(requests.allSatisfy { restored.runtimes[$0.shell.id]?.task == nil })
+        if choice != .retry { precondition(live.allSatisfy { $0.shell.terminalRecord == $0.record }) }
+    }
+    precondition(closed.terminalRecord == stale && exiting.terminalRecord == nil)
+    print("PASS a session that exits during confirmation is skipped without blocking remaining shells")
+    precondition(shells.allSatisfy { $0.terminalRecord == nil } && restored.quitTargets.isEmpty)
+    precondition(Workspace(file: root).saved.shells == restored.saved.shells)
+    let damaged = shells[0].recordDirectory.appendingPathComponent(shells[0].id.uuidString)
+    try Data("invalid".utf8).write(to: damaged, options: .withoutOverwriting)
+    precondition(restored.quitTargets == [shells[0]] && shells[0].terminalRecord == nil)
+    print("PASS unopened sessions after relaunch, unreachable preflight, Cancel, Keep Running & Quit and Retry")
 }
 
 @MainActor func libraryTests(root: URL) throws {
@@ -355,28 +1037,62 @@ import TerminalKit
     try fm.createDirectory(at: root, withIntermediateDirectories: true)
     let source = root.appendingPathComponent("workspace.json")
     var legacy = SavedWorkspace()
-    let first = legacy.layout.focus
+    let child = legacy.layout.focus
     let second = Shell(
         name: "Server",
         remote: try SSHHost("fixture"),
         folder: "/srv", executable: "", bookmark: Data([0, 1, 2]))
     legacy.shells[second.id] = second
-    legacy.layout.tree = .split(UUID(), true, 0.37, .pane(first), .pane(second.id))
-    legacy.layout.focus = second.id
-    legacy.layout.set(TerminalPaneState(terminal: second.id, profile: legacy.profiles[1].id, zoom: -2), for: second.id)
+    legacy.layout.tree = .split(UUID(), true, 0.37, .pane(second.id), .pane(child))
+    legacy.layout.focus = child
+    legacy.layout.set(TerminalPaneState(terminal: child, profile: legacy.profiles[1].id, zoom: -2), for: child)
     var imported = ShellPalette.midnight
     imported.id = "Imported"
     legacy.imported = [imported]
     let bytes = try JSONEncoder().encode(legacy)
     try bytes.write(to: source)
-    let firstLoad = Workspace(file: source)
-    precondition(!firstLoad.loadFailed && firstLoad.saved.layout == legacy.layout)
-    precondition(firstLoad.saved.shells == legacy.shells && firstLoad.saved.imported == legacy.imported)
-    precondition(firstLoad.saved.profiles == legacy.profiles && firstLoad.runtimes.count == 2)
-    let drawer = firstLoad.drawer!
-    let a = try drawer.createTab(title: "Build")
-    let b = try drawer.createTab(title: "Servers")
     let ref = NHDrawerResourceID("terminal", second.id)
+    let oldLayout = NHDrawerResourceID("layout", legacy.layout.id)
+    let oldPane = NHDrawerResourceID("terminal", child)
+    let groups = root.appendingPathComponent("groups.json")
+    let a = NHDrawerTabID.group(UUID())
+    let b = NHDrawerTabID.group(UUID())
+    _ = try NHDrawerFileStore(url: groups).save([
+        NHDrawerTab(a, title: "Build", placement: .free, color: .purple, members: [oldPane, oldLayout, ref]),
+        NHDrawerTab(.resource(oldLayout), title: "Window", placement: .pinned),
+        NHDrawerTab(b, title: "Servers", placement: .free, members: [oldPane]),
+        NHDrawerTab(.resource(oldPane), title: "Pane", placement: .pinned)
+    ], expecting: nil)
+    let oldGroups = try Data(contentsOf: groups)
+    let firstLoad = Workspace(file: source)
+    precondition(!firstLoad.loadFailed && firstLoad.saved.layout.id == legacy.layout.id)
+    precondition(firstLoad.saved.layout.tree == .pane(second.id) && firstLoad.saved.shelf == true)
+    precondition(firstLoad.saved.shells == [second.id: second] && firstLoad.saved.imported == legacy.imported)
+    precondition(firstLoad.saved.profiles == legacy.profiles && firstLoad.runtimes.count == 1)
+    let drawer = firstLoad.drawer!
+    precondition(drawer.state.tabs.map(\.id) == [.fixed("terminals"), a, .resource(ref), b])
+    precondition(drawer.state.tabs[1].color == .purple && drawer.state.tabs[2].placement == .pinned)
+    let backup = try Data(contentsOf: groups.appendingPathExtension("pre-v2"))
+    precondition(backup == oldGroups)
+
+    // Simulate an interrupted v1 upgrade with already rewritten groups.
+    let v1 = root.appendingPathComponent("version1")
+    try fm.createDirectory(at: v1, withIntermediateDirectories: true)
+    let v1File = v1.appendingPathComponent("library.json")
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(TerminalLibrary(legacy))) as! [String: Any]
+    json["version"] = 1
+    let v1Bytes = try JSONSerialization.data(withJSONObject: json)
+    try v1Bytes.write(to: v1File)
+    try fm.copyItem(at: groups, to: v1.appendingPathComponent("groups.json"))
+    var store = LibraryStore(legacy: v1.appendingPathComponent("workspace.json"))
+    let live = try store.load(createInitialShell: false)
+    precondition(live.layout.tree == legacy.layout.tree && live.layout.focus == child)
+    precondition(live.layout.state(child).terminal == second.id && live.layout.state(child).zoom == -2)
+    precondition(live.paneShell(child) == legacy.shells[child] && live.shells == [second.id: second])
+    let againLive = try store.load(createInitialShell: false)
+    let copy = try Data(contentsOf: v1File.appendingPathExtension("pre-v2"))
+    precondition(againLive.layout == live.layout && copy == v1Bytes)
+    print("PASS legacy and v1 migration, backups, pinned alias deduplication and retry")
     let owner = firstLoad.runtimes[second.id]
     for group in [a, b] {
         try drawer.linkResource(ref, to: group)
@@ -399,8 +1115,8 @@ import TerminalKit
     let again = Workspace(file: source)
     precondition(again.saved.catalog == catalog)
     print("PASS offline theme collection survives invalid replacement and relaunch")
-    precondition(again.saved.layout == legacy.layout && again.saved.layouts.count == 1)
-    precondition(again.drawer?.state.tabs.count == 3)
+    precondition(again.saved.layout == firstLoad.saved.layout && again.saved.layouts.count == 1)
+    precondition(again.drawer?.state.tabs.count == 4)
     let unchanged = try Data(contentsOf: source)
     precondition(unchanged == bytes)
     let newShell = Shell(name: "Dev", folder: root.path)
@@ -451,7 +1167,7 @@ import TerminalKit
     }
     precondition(shelf.results.first == ref)
     again.drawer!.search("")
-    try again.delete(newShell)
+    try finishTerminal(again, again.terminalRequest(.delete, for: newShell))
     precondition(again.saved.layouts.count == 1 && again.saved.shells[newShell.id] == nil)
     if let path = ProcessInfo.processInfo.environment["CARONTE_CAPTURE_DIR"] {
         try capture(workspace: again, path: path)
@@ -465,7 +1181,7 @@ import TerminalKit
     precondition(empty.saved.shells.isEmpty && empty.runtimes.isEmpty && !empty.loadFailed)
     let invalid = root.appendingPathComponent("invalid/workspace.json")
     try fm.createDirectory(at: invalid.deletingLastPathComponent(), withIntermediateDirectories: true)
-    legacy.layout.tree = .split(UUID(), false, 1.5, .pane(first), .pane(second.id))
+    legacy.layout.tree = .split(UUID(), false, 1.5, .pane(child), .pane(second.id))
     try JSONEncoder().encode(legacy).write(to: invalid)
     precondition(Workspace(file: invalid).loadFailed)
     precondition(
@@ -534,7 +1250,7 @@ import TerminalKit
     }
     comparison.saved.shelf = true
     UserDefaults.standard.set("Graphite", forKey: "theme")
-    UserDefaults.standard.set("Dark", forKey: "mode")
+    UserDefaults.standard.set("Dark", forKey: "appearance")
     UserDefaults.standard.set("Dark", forKey: "surfaceTreatment")
     for size in NHDragBarStyle.allCases {
         UserDefaults.standard.set(size.rawValue, forKey: "dragBarStyle")
@@ -550,10 +1266,18 @@ import TerminalKit
             TerminalEditor(workspace: workspace, initial: Shell(name: "Development", folder: "~/Projects")),
             "setup-" + size.rawValue)
         try render(Drawer(workspace: workspace, service: workspace.drawer!), "groups-" + size.rawValue)
-        try render(
-            NHSettingsWindow(title: "Settings", identity: "fixture.settings") {
-                Preferences().environmentObject(workspace)
-            }, "settings-" + size.rawValue)
+        workspace.settingsPage = .appearance
+        try render(SettingsContent {}.environmentObject(workspace), "settings-" + size.rawValue, width: 940)
+    }
+    for page in SettingsTab.allCases.flatMap(\.pages) {
+        workspace.settingsPage = page
+        try render(SettingsContent {}.environmentObject(workspace), "settings-" + page.rawValue, width: 940)
+    }
+    workspace.settingsPage = .appearance
+    for theme in NHTheme.allCases {
+        UserDefaults.standard.set(theme.rawValue, forKey: "theme")
+        UserDefaults.standard.set("Light", forKey: "appearance")
+        try render(SettingsContent {}.environmentObject(workspace), "light-" + theme.rawValue, width: 660, height: 470)
     }
 }
 

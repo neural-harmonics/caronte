@@ -46,7 +46,36 @@ struct Shell: Codable, Identifiable, Equatable, NHTerminalOverrides {
     }
 }
 
+extension TerminalRecord {
+    // A daemon can exit without removing its record or Unix socket. A live
+    // owner still holds the lock even when its listener is unreachable.
+    var hasExited: Bool {
+        guard remote == nil else { return false }
+        let lock = Darwin.open(socket + ".lock", O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        if lock >= 0 {
+            defer { Darwin.close(lock) }
+            guard flock(lock, LOCK_SH | LOCK_NB) == 0 else { return false }
+        } else if errno != ENOENT {
+            return false
+        }
+        // Older daemons can have a listener without a lock. Probe without
+        // claiming control or starting a shell. Ambiguous failures stay live.
+        do {
+            let fd = try TerminalWire.endpoint(socket, listen: false)
+            Darwin.close(fd)
+        } catch let error as POSIXError where [.ENOENT, .ECONNREFUSED].contains(error.code) {
+            return true
+        } catch { return false }
+        return false
+    }
+}
+
 extension Shell: ShellConfiguration {
+    @MainActor var sessionRecord: TerminalRecord? {
+        guard let record = terminalRecord, !record.hasExited else { return nil }
+        return record
+    }
+
     var launchLocation: NHTerminalLocation {
         NHTerminalLocation(host: remote?.id, folder: folder, shell: executable)
     }
@@ -90,6 +119,11 @@ extension Shell: ShellConfiguration {
     }
 }
 
+extension TerminalLayout {
+    var terminalID: UUID { state(focus).terminal }
+    var resource: NHDrawerResourceID { .init("terminal", terminalID) }
+}
+
 struct SavedWorkspace: Codable {
     var hosts: [SSHHost]?
     var availableHosts: [SSHHost] {
@@ -102,6 +136,9 @@ struct SavedWorkspace: Codable {
     var layouts: [TerminalLayout] { shells.isEmpty ? [] : [layout] + (others ?? []) }
     var layout: TerminalLayout
     var shells: [UUID: Shell]
+    // Pre-v2 splits could have different launch settings. Retain those only
+    // for the lifetime of their existing sessions.
+    var legacyPanes: [UUID: Shell]?
     var profiles = [
         TerminalProfile(name: "Development"),
         TerminalProfile(name: "Monitoring", points: 12, theme: "Evergreen", shape: .bar),
@@ -116,7 +153,43 @@ struct SavedWorkspace: Codable {
         layout = TerminalLayout(name: "Terminal", tree: .pane(first.id), focus: first.id)
     }
 
-    var valid: Bool {
+    func layout(for terminal: UUID) -> TerminalLayout? {
+        layouts.first { $0.terminalID == terminal }
+    }
+
+    func paneShell(_ id: UUID) -> Shell? {
+        guard let layout = owner(of: id) else { return nil }
+        let state = layout.state(id)
+        guard var shell = legacyPanes?[id] ?? shells[state.terminal] else { return nil }
+        shell.id = id
+        if id != state.terminal { shell.startupCommand = nil }
+        if let path = state.directory, path != shell.folder {
+            shell.folder = path
+            shell.bookmark = nil
+        }
+        return shell
+    }
+
+    // The last exit leaves a launch configuration, never a request to start
+    // the old split tree. Keep the layout ID for window placement.
+    @discardableResult mutating func discardPane(_ id: UUID) -> Bool {
+        guard var owner = owner(of: id) else { return false }
+        legacyPanes?[id] = nil
+        let terminal = owner.terminalID
+        let remaining = owner.remove(id)
+        if !remaining {
+            owner.tree = .pane(terminal)
+            owner.focus = terminal
+            owner.panes = nil
+            if layout.id == owner.id { shelf = true }
+        }
+        self[layout: owner.id] = owner
+        return remaining
+    }
+
+    var valid: Bool { validate(legacy: false) }
+
+    func validate(legacy: Bool) -> Bool {
         if let catalog {
             guard (try? ThemeCollection.address(catalog.source.repository)) != nil,
                 !catalog.entries.isEmpty, catalog.entries.count <= 10_000,
@@ -130,7 +203,7 @@ struct SavedWorkspace: Codable {
         let profileIDs = Set(profiles.map(\.id))
         guard !profiles.isEmpty, profileIDs.count == profiles.count,
             availableHosts.allSatisfy(\.valid),
-            shells.values.allSatisfy({ shell in
+            (Array(shells.values) + Array((legacyPanes ?? [:]).values)).allSatisfy({ shell in
                 (shell.remote == nil || shell.unavailableHost == nil)
                     && (shell.pointsOverride.map { (8...48).contains($0) } ?? true)
                     && (shell.scrollbackOverride.map { (1...100_000).contains($0) } ?? true)
@@ -139,7 +212,13 @@ struct SavedWorkspace: Codable {
             ),
             Set(palettes.map(\.id)).count == palettes.count, imported.allSatisfy({ $0.ansi.count == 16 }),
             Set(layouts.map(\.id)).count == layouts.count,
-            Set(ids) == Set(shells.keys), ids.count == shells.count,
+            Set(ids).count == ids.count,
+            legacy ? Set(ids) == Set(shells.keys)
+                : (layouts.count == shells.count && Set(layouts.map(\.terminalID)) == Set(shells.keys)),
+            (legacyPanes ?? [:]).allSatisfy({
+                !legacy && ids.contains($0.key) && shells[$0.key] == nil && $0.key == $0.value.id
+                    && !$0.value.folder.isEmpty && $0.value.remote?.valid != false
+            }),
             shells.allSatisfy({
                 $0.key == $0.value.id && !$0.value.folder.isEmpty && $0.value.remote?.valid != false
             })
@@ -147,8 +226,12 @@ struct SavedWorkspace: Codable {
         for item in layouts {
             let children = Set(item.tree.terminals)
             guard item.tree.validate(ids: &nodes), children.contains(item.focus),
+                children.allSatisfy({ id in
+                    let root = item.state(id).terminal
+                    return legacy ? root == id : root == item.terminalID && (id == root || shells[id] == nil)
+                }),
                 (item.panes ?? [:]).allSatisfy({ key, pane in
-                    children.contains(key) && key == pane.terminal && (-40...40).contains(pane.zoom)
+                    children.contains(key) && (-40...40).contains(pane.zoom)
                         && (pane.profile.map(profileIDs.contains) ?? true)
                 })
             else { return false }
@@ -175,9 +258,10 @@ struct SavedWorkspace: Codable {
     func style(_ id: UUID) -> PaneStyle {
         let state =
             layouts.first { $0.tree.terminals.contains(id) }?.state(id) ?? TerminalPaneState(terminal: id)
+        let config = legacyPanes?[id] ?? shells[state.terminal]
         var profile =
-            profiles.first { $0.id == (state.profile ?? shells[id]?.defaultProfile) } ?? profiles[0]
-        if state.profile == nil, let shell = shells[id] {
+            profiles.first { $0.id == (state.profile ?? config?.defaultProfile) } ?? profiles[0]
+        if state.profile == nil, let shell = config {
             profile = shell.applyingOverrides(to: profile)
         }
         profile.points = min(48, max(8, profile.points + state.zoom))
@@ -195,7 +279,9 @@ struct SavedWorkspace: Codable {
         }
     }
     private(set) var drawer: NHDrawerService?
+    @Published var settingsPage: SettingsPage = .appearance
     @Published var profileToEdit: UUID?
+    var settingsWindow: NSPanel?
     var editorWindow: NSWindow?
     // A rapid detach/dock can be coalesced into one SwiftUI update. Recreate the
     // drawer mount when its NSView was moved, retaining each pane's emulator.
@@ -205,11 +291,21 @@ struct SavedWorkspace: Codable {
     var terminalWindow: NSWindow? { windows[saved.layout.id] }
     var commandLayout: TerminalLayout? {
         if let id = windows.first(where: { $0.value.isKeyWindow })?.key { return saved[layout: id] }
+        if editorWindow?.isKeyWindow == true || settingsWindow?.isKeyWindow == true { return nil }
         return saved.shelf == true || detached || saved.shells.isEmpty ? nil : saved.layout
+    }
+
+    @Published private(set) var maximized: [UUID: UUID] = [:]
+
+    func toggleMaximize(_ id: UUID) {
+        guard let owner = saved.owner(of: id), owner.tree.terminals.count > 1 else { return }
+        focusPane(id)
+        maximized[owner.id] = maximized[owner.id] == id ? nil : id
     }
 
     func focusPane(_ id: UUID) {
         guard let owner = saved.owner(of: id), owner.focus != id else { return }
+        if maximized[owner.id] != nil { maximized[owner.id] = nil }
         saved[layout: owner.id]?.focus = id
     }
 
@@ -226,6 +322,8 @@ struct SavedWorkspace: Codable {
     @Published var confirm: Confirmation?
     @Published private(set) var runtimes: [UUID: PaneRuntime] = [:]
     private var store: LibraryStore
+    private var reattaching = Set<UUID>()
+    @Published private(set) var endingTerminals = Set<UUID>()
     private(set) var loadFailed = false
     /// Capture the exact process and controller before presenting an alert.
     struct Confirmation: Identifiable {
@@ -237,10 +335,34 @@ struct SavedWorkspace: Codable {
         let record: TerminalRecord?
     }
 
+    func needsSessionCheck(_ shell: Shell) -> Bool {
+        if let runtime = runtimes[shell.id], runtime.link.hasControl ||
+            (runtime.task != nil && runtime.link.status == "Starting") { return true }
+        // A damaged record is still unverified. A readable record can outlive its daemon.
+        guard let record = shell.terminalRecord else {
+            return FileManager.default.fileExists(atPath: shell.recordDirectory.appendingPathComponent(shell.id.uuidString).path)
+        }
+        return !record.hasExited
+    }
+
     func confirmation(_ action: Confirmation.Action, for id: UUID) -> Confirmation? {
-        guard let shell = saved.shells[id], let runtime = runtimes[id] else { return nil }
+        guard let shell = saved.paneShell(id), let runtime = runtimes[id] else { return nil }
         return Confirmation(
             action: action, shell: shell, lease: runtime.link.lease, record: shell.terminalRecord)
+    }
+
+    func closePane(_ id: UUID) {
+        guard let request = confirmation(.close, for: id), let link = currentLink(for: request) else { return }
+        if !needsSessionCheck(request.shell) {
+            remove(id)
+        } else if !link.hasControl || request.record == nil {
+            issue = "Reconnect the pane before stopping its shell."
+        } else if !link.promptReady || link.activity.started != nil || link.alternate || request.shell.startupCommand != nil
+            || link.activity.directory == nil || link.agent.running || link.agent.paused || link.agent.restartOffer != nil {
+            confirm = request
+        } else {
+            execute(request)
+        }
     }
 
     func request(_ action: Confirmation.Action, for id: UUID) {
@@ -249,7 +371,7 @@ struct SavedWorkspace: Codable {
 
     func currentLink(for request: Confirmation) -> ShellConnection? {
         let shell = request.shell
-        guard saved.shells[shell.id] == shell, let link = runtimes[shell.id]?.link,
+        guard saved.paneShell(shell.id) == shell, let link = runtimes[shell.id]?.link,
             link.lease == request.lease, shell.terminalRecord == request.record
         else { return nil }
         return link
@@ -265,13 +387,28 @@ struct SavedWorkspace: Codable {
     init(file: URL, createInitialShell: Bool = false) {
         store = LibraryStore(legacy: file)
         do {
+            let initialLaunch = createInitialShell && !FileManager.default.fileExists(atPath: store.file.path)
+                && !FileManager.default.fileExists(atPath: file.path)
             snapshot = try store.load(createInitialShell: createInitialShell)
             let groups = file.deletingLastPathComponent().appendingPathComponent("groups.json")
             drawer = try NHDrawerService(
                 fixed: [NHDrawerTab(.fixed("terminals"), title: "Terminals", placement: .fixed)],
                 store: NHDrawerFileStore(url: groups))
             try drawer?.reconcile(resources)
-            for id in saved.shells.keys { runtimes[id] = PaneRuntime() }
+            var restored = snapshot
+            for layout in snapshot.layouts {
+                for id in layout.tree.terminals {
+                    guard let shell = snapshot.paneShell(id) else { continue }
+                    if needsSessionCheck(shell) { reattaching.insert(id) }
+                    else if !initialLaunch { restored.discardPane(id) }
+                }
+            }
+            if restored.layouts != snapshot.layouts {
+                try publish(restored)
+            } else {
+                snapshot = restored
+            }
+            for id in saved.layouts.flatMap({ $0.tree.terminals }) { runtimes[id] = PaneRuntime() }
         } catch {
             loadFailed = true
             issue =
@@ -280,9 +417,7 @@ struct SavedWorkspace: Codable {
     }
 
     var resources: Set<NHDrawerResourceID> {
-        Set(
-            saved.shells.keys.map { NHDrawerResourceID("terminal", $0) }
-                + saved.layouts.map { NHDrawerResourceID("layout", $0.id) })
+        Set(saved.layouts.map(\.resource))
     }
 
     func publish(_ next: SavedWorkspace) throws {
@@ -295,24 +430,33 @@ struct SavedWorkspace: Codable {
         }
     }
 
+    func resolve(_ resource: NHDrawerResourceID) throws -> TerminalLayout {
+        guard let layout = saved.layouts.first(where: {
+            resource.kind == "layout" ? $0.id == resource.id : $0.resource == resource
+        }) else { throw NHDrawerError.unavailable }
+        guard !endingTerminals.contains(layout.terminalID) else {
+            throw RemoteFailure("This terminal is stopping.")
+        }
+        // A daemon may have exited while its window was closed.
+        for id in layout.tree.terminals where reattaching.contains(id) {
+            if let shell = saved.paneShell(id), !needsSessionCheck(shell) { remove(id) }
+        }
+        guard let current = saved[layout: layout.id] else { throw NHDrawerError.unavailable }
+        return current
+    }
+
     func open(_ resource: NHDrawerResourceID) throws {
-        guard
-            let layout = saved.layouts.first(where: {
-                resource.kind == "layout" ? $0.id == resource.id : $0.tree.terminals.contains(resource.id)
-            })
-        else { throw NHDrawerError.unavailable }
+        let layout = try resolve(resource)
         if let window = windows[layout.id] {
-            if resource.kind == "terminal" { focusPane(resource.id) }
-            window.makeKeyAndOrderFront(nil)
+            foreground(window, layoutID: layout.id)
             return
         }
         var next = saved
         next.others = saved.layouts.filter { $0.id != layout.id }
         next.layout = layout
-        if resource.kind == "terminal" { next.layout.focus = resource.id }
         next.shelf = false
         try publish(next)
-        drawer?.open(resource)
+        drawer?.open(layout.resource)
     }
 
     func host(named name: String) throws -> SSHHost {
@@ -342,31 +486,70 @@ struct SavedWorkspace: Codable {
         try publish(next)
     }
 
-    func delete(_ shell: Shell) throws {
-        guard saved.shells[shell.id] == shell, shell.terminalRecord == nil,
-            !(runtimes[shell.id]?.task != nil && runtimes[shell.id]?.link.status == "Starting"),
-            let owner = saved.layouts.first(where: { $0.tree.terminals.contains(shell.id) }),
-            windows[owner.id] == nil
-        else { throw RemoteFailure("End the shell and dock its layout before deleting it.") }
-        var next = saved
-        var layouts = next.layouts
-        if let index = layouts.firstIndex(where: { $0.id == owner.id }),
-            !layouts[index].remove(shell.id)
-        {
-            layouts.remove(at: index)
+    func hasSessions(_ layout: TerminalLayout) -> Bool {
+        layout.tree.terminals.compactMap(saved.paneShell).contains { needsSessionCheck($0) }
+    }
+
+    struct TerminalRequest {
+        enum Action { case stop, delete }
+        let action: Action
+        let shell: Shell
+        let layoutID: UUID
+        let sessions: [Confirmation]
+    }
+
+    // Snapshot the exact pane sessions before showing the destructive prompt.
+    func terminalRequest(_ action: TerminalRequest.Action, for shell: Shell) throws -> TerminalRequest {
+        guard saved.shells[shell.id] == shell, let layout = saved.layout(for: shell.id),
+            !endingTerminals.contains(shell.id) else { throw NHDrawerError.stale }
+        let sessions = try sessionTargets(in: shell.id).map { pane in
+            guard let request = confirmation(.close, for: pane.id) else { throw NHDrawerError.stale }
+            return request
         }
-        next.shells[shell.id] = nil
-        if let first = layouts.first { next.layout = first }
-        next.others = Array(layouts.dropFirst())
-        next.shelf = true
+        return TerminalRequest(action: action, shell: shell, layoutID: layout.id, sessions: sessions)
+    }
+
+    func endTerminal(_ request: TerminalRequest) async throws {
+        let shell = request.shell
+        guard saved.shells[shell.id] == shell, saved.layout(for: shell.id)?.id == request.layoutID,
+            endingTerminals.insert(shell.id).inserted else { throw NHDrawerError.stale }
+        defer { endingTerminals.remove(shell.id) }
+
+        if let failure = await endSessions(request.sessions, in: shell.id) {
+            let summary = failure.beganStopping
+                ? "Some panes may have stopped. The terminal is still saved."
+                : "No panes were stopped. Check these sessions and try again."
+            throw RemoteFailure(summary + "\n\n" + failure.details.joined(separator: "\n"))
+        }
+        guard saved.shells[shell.id] == shell, let owner = saved.layout(for: shell.id),
+            owner.id == request.layoutID, !hasSessions(owner) else { throw NHDrawerError.stale }
+
+        // Temporary connections used for unopened panes have no onExit callback.
+        // Finalize the entire window even when none of its panes was mounted.
+        var next = saved
+        switch request.action {
+        case .stop:
+            for id in owner.tree.terminals { next.discardPane(id) }
+        case .delete:
+            let layouts = next.layouts.filter { $0.id != owner.id }
+            next.shells[shell.id] = nil
+            for id in owner.tree.terminals { next.legacyPanes?[id] = nil }
+            if let first = layouts.first { next.layout = first }
+            next.others = Array(layouts.dropFirst())
+            if saved.layout.id == owner.id { next.shelf = true }
+        }
         try publish(next)
-        let old = runtimes.removeValue(forKey: shell.id)
-        old?.task?.cancel()
-        old?.link.disconnect()
+        windows[owner.id]?.close()
+        maximized[owner.id] = nil
+        for id in owner.tree.terminals { discardRuntime(id) }
+        if request.action == .stop {
+            if drawer?.state.current == owner.resource { drawer?.back() }
+            runtimes[shell.id] = PaneRuntime()
+        }
     }
 
     func matchingShell(_ draft: Shell) -> Shell? {
-        saved.layouts.lazy.flatMap { $0.tree.terminals }.compactMap { self.saved.shells[$0] }.first {
+        saved.layouts.compactMap { saved.shells[$0.terminalID] }.first {
             $0.id != draft.id && $0.unavailableHost == nil && $0.launchLocation == draft.launchLocation
         }
     }
@@ -409,6 +592,9 @@ struct SavedWorkspace: Codable {
             next.shelf = false
         }
         next.shells[shell.id] = shell
+        if let layout = next.layout(for: shell.id) {
+            next[layout: layout.id]?.name = shell.title
+        }
         try publish(next)
         if original == nil {
             runtimes[shell.id] = PaneRuntime()
@@ -430,13 +616,11 @@ struct SavedWorkspace: Codable {
 
     func startInBackground(_ shell: Shell) {
         let id = shell.id
-        guard saved.shells[id] == shell, shell.remote == nil, shell.unavailableHost == nil,
-            shell.terminalRecord == nil, let current = runtimes[id], !current.link.hasControl
+        guard saved.shells[id] == shell, shell.unavailableHost == nil,
+            let layout = try? resolve(.init("terminal", id)), !hasSessions(layout),
+            let current = runtimes[id], current.canStartInBackground
         else { return }
-        if current.task != nil {
-            guard current.link.status.hasPrefix("Finished") || current.link.status == "Error" else { return }
-            replace(id)
-        }
+        if current.task != nil { replace(id) }
         guard let runtime = runtimes[id] else { return }
         let style = saved.style(id)
         ShellSurface(
@@ -444,25 +628,41 @@ struct SavedWorkspace: Codable {
             runtime: runtime, style: style
         ).prepareView()
         connect(id, runtime, freshOnly: true)
+        objectWillChange.send()
     }
 
     private func connect(_ id: UUID, _ runtime: PaneRuntime, freshOnly: Bool = false) {
-        guard let shell = saved.shells[id] else { return }
+        guard let shell = saved.paneShell(id) else { return }
         let link = runtime.link
         guard shell.unavailableHost == nil else {
             link.issue = "Reconnect this SSH host in Settings."
             link.status = "Disconnected"
             return
         }
-        link.onRestart = { [weak self] in self?.replace(id) }
+        let existingOnly = reattaching.contains(id) || needsSessionCheck(shell)
+        if existingOnly { reattaching.insert(id) }
+        link.onRestart = { [weak self] in
+            self?.reattaching.remove(id)
+            self?.replace(id)
+        }
         link.onExit = { [weak self, weak runtime] in
             Task { @MainActor [weak runtime] in
-                guard self?.runtimes[id] === runtime else { return }
-                self?.remove(id)
+                guard let self, let runtime, self.runtimes[id] === runtime else { return }
+                if freshOnly && shell.remote != nil && runtime.view?.window == nil
+                    && runtime.link.status == "Finished (255)" {
+                    self.issue = "SSH ended for " + shell.title + ". Check the host and choose Open to retry interactively."
+                }
+                self.remove(id)
             }
         }
-        runtime.task = Task { [weak self] in
-            await link.connect(shell, freshOnly: freshOnly)
+        runtime.task = Task { [weak self, weak runtime] in
+            await link.connect(shell, existingOnly: existingOnly, freshOnly: freshOnly)
+            guard !Task.isCancelled, self?.runtimes[id] === runtime else { return }
+            if link.status != "Error" { self?.reattaching.insert(id) }
+            if existingOnly && link.status == "Error" && self?.needsSessionCheck(shell) == false {
+                self?.remove(id)
+                return
+            }
             if freshOnly {
                 do { try await link.waitForControl() } catch {
                     if !Task.isCancelled { self?.issue = error.localizedDescription }
@@ -484,6 +684,7 @@ struct SavedWorkspace: Codable {
 
     func execute(_ request: Confirmation) {
         Task {
+            if case .close = request.action, request.record != nil, !needsSessionCheck(request.shell) { return }
             guard let link = currentLink(for: request) else {
                 issue = "The shell changed. Review the pane and retry."
                 return
@@ -506,35 +707,65 @@ struct SavedWorkspace: Codable {
         }
     }
 
-    func remove(_ id: UUID) {
-        guard runtimes[id] != nil else { return }
-        // Ending a process never deletes a saved configuration or its membership.
-        runtimes[id]?.link.disconnect()
-        runtimes[id]?.link.status = "Finished"
-        objectWillChange.send()
+    private func discardRuntime(_ id: UUID) {
+        reattaching.remove(id)
+        let runtime = runtimes.removeValue(forKey: id)
+        runtime?.task?.cancel()
+        runtime?.link.disconnect()
+        if confirm?.shell.id == id { confirm = nil }
     }
 
-    func split(beside id: UUID, right: Bool, shell configured: Shell? = nil, profile: UUID? = nil) {
-        guard !loadFailed, let owner = saved.owner(of: id), saved.shells[id] != nil,
-            var shell = configured ?? saved.shells[id]
-        else { return }
-        if configured == nil {
-            shell.id = UUID()
-            if shell.remote == nil, let current = runtimes[id]?.link.activity.directory,
-                current.hasPrefix("/")
-            {
-                shell.folder = current
-                shell.bookmark = nil
+    private func remove(_ id: UUID) {
+        guard let owner = saved.owner(of: id), runtimes[id] != nil else { return }
+        var next = saved
+        let remaining = next.discardPane(id)
+        do { try publish(next) } catch {
+            issue = error.localizedDescription
+            return
+        }
+        maximized[owner.id] = nil
+        discardRuntime(id)
+        if remaining {
+            let focus = next[layout: owner.id]!.focus
+            DispatchQueue.main.async { [weak self] in
+                guard let self, saved[layout: owner.id]?.focus == focus,
+                    let view = runtimes[focus]?.view else { return }
+                view.window?.makeFirstResponder(view)
+            }
+        } else {
+            windows[owner.id]?.close()
+            if drawer?.state.current == owner.resource { drawer?.back() }
+            runtimes[owner.terminalID] = PaneRuntime()
+        }
+    }
+
+    func split(beside id: UUID, right: Bool, profile: UUID? = nil) {
+        guard !loadFailed, let owner = saved.owner(of: id), !endingTerminals.contains(owner.terminalID),
+            let shell = saved.paneShell(id) else { return }
+        let pane = UUID()
+        var path = shell.folder
+        if shell.remote == nil, let current = runtimes[id]?.link.activity.directory, current.hasPrefix("/") {
+            var directory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: current, isDirectory: &directory), directory.boolValue {
+                path = current
             }
         }
+        let state = TerminalPaneState(terminal: owner.terminalID, directory: path,
+            profile: profile ?? owner.state(id).profile)
         var next = saved
-        next.shells[shell.id] = shell
-        next[layout: owner.id]?.insert(shell.id, beside: id, vertical: right)
-        next[layout: owner.id]?.set(
-            TerminalPaneState(terminal: shell.id, profile: profile ?? owner.state(id).profile),
-            for: shell.id)
-        saved = next
-        if saved.shells[shell.id] != nil { runtimes[shell.id] = PaneRuntime() }
+        next[layout: owner.id]?.insert(pane, beside: id, vertical: right)
+        next[layout: owner.id]?.set(state, for: pane)
+        if saved.legacyPanes?[id] != nil {
+            var copy = shell
+            copy.id = pane
+            next.legacyPanes?[pane] = copy
+        }
+        do { try publish(next) } catch {
+            issue = error.localizedDescription
+            return
+        }
+        maximized[owner.id] = nil
+        runtimes[pane] = PaneRuntime()
     }
 
     func focus(_ id: UUID, arrow: UInt16) {
@@ -551,5 +782,13 @@ struct SavedWorkspace: Codable {
         guard let nearest = candidates.min(by: { $0.2 < $1.2 }) else { return }
         focusPane(nearest.0)
         window.makeFirstResponder(nearest.1)
+    }
+}
+
+extension PaneRuntime {
+    // The connection task remains attached after launch, even on a failed attempt.
+    var canStartInBackground: Bool {
+        !link.hasControl && (task == nil || link.status == "Error" || link.status == "Disconnected"
+            || link.status.hasPrefix("Finished"))
     }
 }

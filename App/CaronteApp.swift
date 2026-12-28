@@ -41,8 +41,12 @@ import TerminalKit
             .preferredColorScheme(scheme)
             .task { await providers.refresh() }
         }
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1050, height: 680)
         .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { workspace.showSettings(providers) }.keyboardShortcut(",")
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Terminal…") {
                     workspace.controller.show()
@@ -72,8 +76,8 @@ import TerminalKit
                         workspace.split(beside: focus, right: false)
                     }
                 }.keyboardShortcut("d", modifiers: [.command, .shift])
-                Button("End Pane…") {
-                    if let focus = workspace.commandLayout?.focus { workspace.request(.close, for: focus) }
+                Button("Close Pane") {
+                    if let focus = workspace.commandLayout?.focus { workspace.closePane(focus) }
                 }.keyboardShortcut("w", modifiers: [.command, .shift])
                 Divider()
                 Button("Find…") { workspace.active?.finder.open() }.keyboardShortcut("f")
@@ -94,14 +98,9 @@ import TerminalKit
                 workspace.editTerminal()
             }
             .disabled(workspace.loadFailed)
-            SettingsLink { Text("Settings…") }
+            Button("Settings…") { workspace.showSettings(providers) }
             Divider()
             Button("Quit Caronte") { NSApp.terminate(nil) }
-        }
-        Settings {
-            NHSettingsWindow(title: "Settings", identity: "Caronte.settings") {
-                Preferences().environmentObject(workspace).environmentObject(providers)
-            }.preferredColorScheme(scheme)
         }
     }
 }
@@ -113,7 +112,6 @@ struct WorkspaceView: View {
     private var layout: TerminalLayout {
         workspace.saved[layout: layoutID ?? workspace.saved.layout.id] ?? workspace.saved.layout
     }
-    @State private var previews = false
 
     var body: some View {
         Group {
@@ -124,54 +122,22 @@ struct WorkspaceView: View {
                         "Recover workspace.json in Application Support/Neural Harmonics/SwiftTerm and reopen Caronte."
                     ))
             } else {
-                branch(layout.tree)
-            }
-        }
-        .frame(minWidth: 580, minHeight: 380)
-        .toolbar {
-            ToolbarItemGroup {
-                Button("Pane Previews", systemImage: "rectangle.grid.2x2") { previews.toggle() }
-                    .popover(isPresented: $previews) {
-                        ScrollView {
-                            LazyVGrid(columns: [GridItem(.fixed(210)), GridItem(.fixed(210))], spacing: 14) {
-                                ForEach(layout.tree.terminals, id: \.self) { id in
-                                    if let shell = workspace.saved.shells[id] {
-                                        Button {
-                                            previews = false
-                                            workspace.focusPane(id)
-                                            if let view = workspace.runtimes[id]?.view {
-                                                view.window?.makeFirstResponder(view)
-                                            }
-                                        } label: {
-                                            VStack(alignment: .leading) {
-                                                if let record = shell.terminalRecord {
-                                                    LivePanePreview(record: record, style: workspace.saved.style(id))
-                                                        .frame(width: 210, height: 115).clipShape(
-                                                            RoundedRectangle(cornerRadius: 5))
-                                                } else {
-                                                    Text("Stopped").frame(width: 210, height: 115)
-                                                }
-                                                Label(shell.title, systemImage: "terminal").lineLimit(1)
-                                            }
-                                        }.buttonStyle(.plain)
-                                    }
-                                }
-                            }.padding()
-                        }.frame(
-                            width: 466, height: min(480, 180 * ceil(Double(layout.tree.terminals.count) / 2)))
+                VStack(spacing: 0) {
+                    if layoutID == nil {
+                        HStack(spacing: 6) {
+                            TerminalControls(workspace: workspace, layout: layout)
+                            Spacer()
+                            NHToolbarButton(title: "Detach terminal", symbol: "arrow.up.right.square") {
+                                workspace.detach(providers)
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .modifier(NHBarHeight(embedded: true))
+                        .background(.bar)
+                        Divider()
                     }
-                Button("SSH", systemImage: "network") {
-                    workspace.controller.show()
-                    workspace.showingSSH = true
+                    branch(workspace.maximized[layout.id].map(TerminalTree.pane) ?? layout.tree)
                 }
-                Button("Split Right", systemImage: "rectangle.split.2x1") {
-                    workspace.split(beside: layout.focus, right: true)
-                }
-                Button("Split Down", systemImage: "rectangle.split.1x2") {
-                    workspace.split(beside: layout.focus, right: false)
-                }
-                Button("Find", systemImage: "magnifyingglass") { workspace.active?.finder.open() }
-                Button("Terminal Agent", systemImage: "sparkles") { workspace.active?.toggleAgent() }
             }
         }
         .alert(
@@ -207,7 +173,7 @@ struct WorkspaceView: View {
         } message: {
             Text(workspace.issue ?? "")
         }
-        .background(WindowSetup())
+        .background(WindowSetup(workspace: workspace, layoutID: layout.id))
     }
 
     private func branch(_ tree: TerminalTree) -> AnyView {
@@ -219,7 +185,7 @@ struct WorkspaceView: View {
                     workspace.saved[layout: owner]?.tree.divide(id, fraction: ratio)
                 }
             ) { id in
-                guard let pane = workspace.runtimes[id], let shell = workspace.saved.shells[id] else {
+                guard let pane = workspace.runtimes[id], let shell = workspace.saved.paneShell(id) else {
                     return AnyView(EmptyView())
                 }
                 return AnyView(
@@ -229,12 +195,86 @@ struct WorkspaceView: View {
     }
 }
 
+struct TerminalControls: View {
+    @ObservedObject var workspace: Workspace
+    let layout: TerminalLayout
+    @State private var previews = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            NHToolbarButton(title: "Pane Previews", symbol: "rectangle.grid.2x2") { previews.toggle() }
+                .popover(isPresented: $previews) {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.fixed(210)), GridItem(.fixed(210))], spacing: 14) {
+                            ForEach(layout.tree.terminals, id: \.self) { id in
+                                if let shell = workspace.saved.paneShell(id) {
+                                    Button {
+                                        previews = false
+                                        workspace.focusPane(id)
+                                        if let view = workspace.runtimes[id]?.view {
+                                            view.window?.makeFirstResponder(view)
+                                        }
+                                    } label: {
+                                        VStack(alignment: .leading) {
+                                            if let record = shell.sessionRecord {
+                                                LivePanePreview(record: record, style: workspace.saved.style(id))
+                                                    .frame(width: 210, height: 115).clipShape(
+                                                        RoundedRectangle(cornerRadius: 5))
+                                            } else {
+                                                Text("Stopped").frame(width: 210, height: 115)
+                                            }
+                                            Label(shell.title, systemImage: "terminal").lineLimit(1)
+                                        }
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }.padding()
+                    }.frame(
+                        width: 466, height: min(480, 180 * ceil(Double(layout.tree.terminals.count) / 2)))
+                }
+            NHToolbarButton(title: "SSH", symbol: "network") {
+                workspace.controller.show()
+                workspace.showingSSH = true
+            }
+            NHToolbarButton(title: "Split Right", symbol: "rectangle.split.2x1") {
+                workspace.split(beside: layout.focus, right: true)
+            }
+            NHToolbarButton(title: "Split Down", symbol: "rectangle.split.1x2") {
+                workspace.split(beside: layout.focus, right: false)
+            }
+            NHToolbarButton(title: "Find", symbol: "magnifyingglass") { workspace.runtimes[layout.focus]?.link.finder.open() }
+            NHToolbarButton(title: "Terminal Agent", symbol: "sparkles") { workspace.runtimes[layout.focus]?.link.toggleAgent() }
+        }
+    }
+}
+
 private struct WindowSetup: NSViewRepresentable {
+    let workspace: Workspace
+    let layoutID: UUID
+
     final class Anchor: NSView {
+        var closePane: (() -> Void)?
         private var monitor: Any?
         deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
 
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            handleClose(event) || super.performKeyEquivalent(with: event)
+        }
+
+        private func handleClose(_ event: NSEvent) -> Bool {
+            guard let window, event.window === window, window.attachedSheet == nil,
+                NSApp.modalWindow == nil else { return false }
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            if event.charactersIgnoringModifiers?.lowercased() == "w",
+                modifiers == .command || modifiers == [.command, .shift] {
+                if !event.isARepeat { closePane?() }
+                return true
+            }
+            return false
+        }
+
         private func handle(_ event: NSEvent) -> Bool {
+            if handleClose(event) { return true }
             guard let window, event.window === window else { return false }
             if let shell = window.firstResponder as? ShellView {
                 return shell.handleAgentKey(event) || shell.handleShellKey(event)
@@ -267,5 +307,10 @@ private struct WindowSetup: NSViewRepresentable {
         }
     }
     func makeNSView(context: Context) -> Anchor { Anchor() }
-    func updateNSView(_ view: Anchor, context: Context) {}
+    func updateNSView(_ view: Anchor, context: Context) {
+        view.closePane = { [weak workspace, layoutID] in
+            guard let workspace, let layout = workspace.saved[layout: layoutID] else { return }
+            workspace.closePane(layout.focus)
+        }
+    }
 }

@@ -76,7 +76,7 @@ struct ShortcutSection: View {
     @ObservedObject var shortcut: DrawerShortcut
     @State private var monitor: Any?
     var body: some View {
-        Section("Keyboard Shortcuts") {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Show/Hide Drawer")
                 Spacer()

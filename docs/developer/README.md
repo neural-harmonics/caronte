@@ -1,0 +1,68 @@
+# Build, test and capture screenshots
+
+Caronte is a native SwiftUI and AppKit app for macOS 14 or later. The Xcode project embeds two local tools from Terminal Kit. **TerminalDaemon** hosts shell sessions and **TerminalTools** provides the agent’s Model Context Protocol (MCP) interface. Direct SSH uses the Mac’s OpenSSH client.
+
+## Build and run
+
+Use full Xcode with the Metal toolchain and four sibling checkouts. The shared packages are local path dependencies.
+
+```text
+workspace/
+├── caronte/
+├── nh-ui/
+├── terminal-kit/
+└── agent-providers/
+```
+
+Run the following from `caronte`. The checked-in project is ready to build. Run `xcodegen generate` there after editing `project.yml` or the included `../terminal-kit/helpers.yml`. Review the pinned SwiftTerm plugin in Xcode if prompted.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+xcodebuild -scheme CaronteApp -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath build build
+open build/Build/Products/Debug/Caronte.app
+```
+
+The project uses the Swift package versions in `CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. The app bundle includes local integration scripts. The direct SSH build omits remote helper payloads.
+
+## Run the isolated checks
+
+Build Debug first. Leave the Mac’s graphical session available for the desktop checks. Use Python 3 and the system OpenSSH tools.
+
+```sh
+python3 -B Tests/direct_ssh.py
+sh Tests/workspace.sh
+```
+
+- The loopback fixture uses temporary keys and a local SSH server to check a real login with no remote command. It also checks bundle contents and rejection of legacy helper requests.
+- The desktop fixture uses the Debug app module, a temporary home, the bundled daemon and scripted providers. It covers library migration and recovery, drawer previews, splits, shortcuts, profile persistence, window sizing, agent permissions, shell lifetime and shutdown. Check the log for focus-related skips when the fixture is inactive.
+- The desktop SSH check uses a simulated password prompt in a real local pseudo-terminal. It checks **Start**, duplicate prevention, **Open** on the same session, unavailable hosts and retry after exit. This check needs no real account.
+
+With a sibling Virgy Debug build, `python3 -B ../virgy/Tests/terminal_approval_isolation.py` exercises simultaneous decisions in two apps. The fixtures exchange proposal IDs through a temporary directory. Approving one pane must leave the other untouched.
+
+### Optional live provider checks
+
+Only use these with authenticated CLIs on your path. They can consume provider quota. Each asks the provider to echo a disposable variable and read the result.
+
+```sh
+sh Tests/workspace.sh Claude
+sh Tests/workspace.sh Codex
+```
+
+## Reproduce the documentation screenshots
+
+```sh
+sh Tests/workspace.sh docs
+```
+
+The capture fixture opens native views in a temporary workspace and writes PNG files to `build/documentation/`. Set `CARONTE_DOCS` to choose another output directory. The fixture uses a fictional Beacon project, example SSH destinations, sample terminal output and a scripted approval request. It runs local shells without contacting a real SSH host or AI provider.
+
+Review the captures at full size, especially pane boundaries, text, the popup menu and the absence of personal information. Copy the reviewed images into `docs/images/` with their existing names. The separate `CARONTE_CAPTURE_DIR` variable on the regular desktop test records diagnostic views for layout checks.
+
+## Reuse the guides on a website
+
+Start with `docs/README.md`. Each topic lives in a directory with its own `README.md`, a single page title and relative links. Images live in `docs/images/` and have descriptive alt text. Keep this tree together when moving the content.
+
+Use a Markdown renderer with table support. If your site maps each README to a directory URL, rewrite links to those pages during the build. Keep image paths relative to their pages. Scale images to the content width and let long code samples scroll horizontally on small screens.
+
+[User guide index](../README.md) · [First terminal](../getting-started/README.md)

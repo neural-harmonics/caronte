@@ -4,7 +4,148 @@ import NHWindows
 import SwiftUI
 import TerminalKit
 
-struct Preferences: View {
+private struct SettingsSizing: NHWindowSizePolicy {
+    let sizing = NHDetachedWindowSizing(identity: "Caronte.settings", minimum: CGSize(width: 660, height: 470))
+
+    func minimum(in screen: CGRect) -> CGSize {
+        CGSize(width: min(screen.width, sizing.minimum.width), height: min(screen.height, sizing.minimum.height))
+    }
+
+    func frame(in screen: CGRect, defaults: UserDefaults) -> CGRect {
+        // Settings starts at its minimum instead of the proportional detached-window size.
+        var size = sizing.minimum
+        if let saved = defaults.array(forKey: sizing.key) as? [Double], saved.count == 2,
+            saved.allSatisfy({ $0.isFinite && $0 > 0 })
+        {
+            size = CGSize(width: saved[0], height: saved[1])
+        }
+        return sizing.frame(in: screen, preferred: size)
+    }
+
+    func save(_ size: CGSize, defaults: UserDefaults) {
+        sizing.save(size, defaults: defaults)
+    }
+}
+
+private final class SettingsPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    var didClose: (() -> Void)?
+
+    override func performClose(_ sender: Any?) {
+        guard attachedSheet == nil else { return }
+        close()
+    }
+
+    override func close() {
+        super.close()
+        contentView = nil
+        didClose?()
+        didClose = nil
+    }
+}
+
+enum SettingsTab: String, CaseIterable {
+    case application = "Application"
+    case providers = "Providers"
+    case terminal = "Terminal"
+    case ssh = "SSH Hosts"
+
+    var pages: [SettingsPage] {
+        switch self {
+        case .application: [.appearance, .drawer, .shortcuts]
+        case .providers: [.agent]
+        case .terminal: [.defaults, .profiles, .themes]
+        case .ssh: [.hosts]
+        }
+    }
+}
+
+enum SettingsPage: String {
+    case appearance = "Appearance"
+    case drawer = "Drawer"
+    case shortcuts = "Shortcuts"
+    case agent = "Terminal Agent"
+    case defaults = "Defaults"
+    case profiles = "Profiles"
+    case themes = "Color Themes"
+    case hosts = "Hosts"
+
+    var tab: SettingsTab { SettingsTab.allCases.first { $0.pages.contains(self) } ?? .application }
+}
+
+extension Workspace {
+    func showSettings(_ providers: Providers, page: SettingsPage? = nil, profile: UUID? = nil) {
+        if let page { settingsPage = page } else if settingsWindow == nil { settingsPage = .appearance }
+        if let profile { profileToEdit = profile }
+        if let settingsWindow {
+            settingsWindow.level = controller.window?.level ?? .normal
+            settingsWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        let placement = SettingsSizing()
+        let panel = SettingsPanel(
+            contentRect: NSRect(origin: .zero, size: placement.sizing.minimum),
+            styleMask: [.borderless, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.title = "Settings"
+        panel.level = controller.window?.level ?? .normal
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        panel.didClose = { [weak self] in self?.settingsWindow = nil }
+        let host = NSHostingView(
+            rootView: SettingsContent { [weak panel] in panel?.performClose(nil) }
+                .environmentObject(self).environmentObject(providers))
+        // A root NSHostingView resets the panel's minimum during layout, even with sizing disabled.
+        host.sizingOptions = []
+        let container = NSView(frame: panel.contentRect(forFrameRect: panel.frame))
+        host.frame = container.bounds
+        host.autoresizingMask = [.width, .height]
+        container.addSubview(host)
+        panel.contentView = container
+        panel.nhRestorePlacement(
+            placement.sizing.identity, minimum: placement.sizing.minimum,
+            origin: NSApp.keyWindow?.screen ?? controller.window?.screen, custom: placement)
+        settingsWindow = panel
+        panel.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct SettingsContent: View {
+    let close: () -> Void
+    @FocusState private var doneFocused: Bool
+    @AppStorage("appearance") private var mode = "System"
+    @Environment(\.colorScheme) private var system
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label("Settings", systemImage: "gearshape").font(.headline).allowsHitTesting(false)
+                Spacer()
+                Button("Done", action: close).buttonStyle(.borderedProminent).keyboardShortcut(.cancelAction)
+                    .focused($doneFocused)
+            }.nhDragBar(inset: 18)
+            Preferences().padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 28)
+        }
+        .onAppear { doneFocused = true }
+        .background(NHMaterialSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+        .overlay(alignment: .bottomTrailing) { NHResizeHandle().frame(width: 22, height: 22).padding(7) }
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .modifier(SettingsAppearance())
+        .environment(\.colorScheme, mode == "System" ? system : mode == "Light" ? .light : .dark)
+        .preferredColorScheme(mode == "System" ? nil : mode == "Light" ? .light : .dark)
+    }
+}
+
+private struct SettingsAppearance: ViewModifier {
+    private var colors = NHAppearanceSettings()
+    func body(content: Content) -> some View { content.tint(colors.palette.accent) }
+}
+
+private struct Preferences: View {
     @EnvironmentObject var workspace: Workspace
     @EnvironmentObject var providers: Providers
     @AppStorage("appearance") private var appearance = "System"
@@ -16,17 +157,112 @@ struct Preferences: View {
     @AppStorage("terminalDefaultNotifications") private var notifications = false
     @AppStorage("terminalBlocks") private var blocks = false
     @State private var selected = 0
-    @State private var browsing = false
+    @State private var destination = ""
+    @State private var browser = ThemeDraft()
+    private var colors = NHAppearanceSettings()
     @State private var removing: TerminalProfile?
     @State private var error = ""
 
+    private var page: SettingsPage { workspace.settingsPage }
+
     var body: some View {
-        Form {
-            Section("Appearance") { NHAppearanceControls(mode: $appearance) }
-            Section("Drawer") {
+        VStack(spacing: 12) {
+            Picker(
+                "Settings section",
+                selection: Binding(
+                    get: { page.tab }, set: { workspace.settingsPage = $0.pages[0] }
+                )
+            ) {
+                ForEach(SettingsTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 680)
+
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(page.tab.pages, id: \.self) { item in
+                        Button {
+                            workspace.settingsPage = item
+                        } label: {
+                            Text(item.rawValue)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(8)
+                                .background(
+                                    page == item ? colors.palette.selection : .clear,
+                                    in: RoundedRectangle(cornerRadius: 6)
+                                )
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(page == item ? .isSelected : [])
+                    }
+                    Spacer()
+                }.frame(width: 136)
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        GroupBox(page.rawValue) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                fields
+                                if !error.isEmpty && [.profiles, .themes].contains(page) {
+                                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                                }
+                            }.padding(page == .appearance ? 0 : 6)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if page == .themes {
+                            ThemeBrowser(
+                                workspace: workspace, profile: workspace.saved.profiles[selected],
+                                draftState: browser)
+                        }
+                    }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                }.id(page)
+            }
+        }
+        .onAppear { browser.address = workspace.saved.catalog?.source.repository ?? "" }
+        .onDisappear { browser.request?.cancel() }
+        .alert(
+            "Remove profile?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            presenting: removing
+        ) { profile in
+            Button("Remove", role: .destructive) {
+                let saved = workspace.saved
+                guard saved.profiles.contains(profile), saved.profiles.count > 1,
+                    !saved.shells.values.contains(where: { $0.defaultProfile == profile.id }),
+                    !saved.layouts.contains(where: {
+                        $0.panes?.values.contains(where: { $0.profile == profile.id }) == true
+                    })
+                else {
+                    error = "Change terminals and panes using this profile before removing it."
+                    return
+                }
+                selected = 0
+                workspace.saved.profiles.removeAll { $0.id == profile.id }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text($0.name)
+        }
+        .onChange(of: workspace.profileToEdit, initial: true) { _, id in
+            guard let id, let index = workspace.saved.profiles.firstIndex(where: { $0.id == id }) else {
+                return
+            }
+            selected = index
+            workspace.profileToEdit = nil
+        }
+        .task(id: providers.preferred) { await providers.refresh() }
+    }
+
+    @ViewBuilder private var fields: some View {
+        switch page {
+        case .appearance:
+            NHAppearanceControls(mode: $appearance)
+        case .drawer:
+            NHSetupFormRow(title: "Presentation") {
                 Picker("Presentation", selection: $presentation) {
                     ForEach(["Center", "Compact", "Left Side", "Right Side"], id: \.self) { Text($0) }
-                }
+                }.labelsHidden()
+            }
+            NHSetupFormRow(title: "Display") {
                 Picker("Display", selection: $display) {
                     Text("Current display").tag("")
                     ForEach(NSScreen.screens, id: \.nhPlacementKey) { screen in
@@ -35,21 +271,31 @@ struct Preferences: View {
                     if !display.isEmpty && !NSScreen.screens.contains(where: { $0.nhPlacementKey == display }) {
                         Text("Unavailable display").tag(display)
                     }
-                }
-                Toggle("Live previews", isOn: $previews)
-                Slider(value: $rowHeight, in: 32...92, step: 4) { Text("Row height") }
+                }.labelsHidden()
             }
-            Section("Terminal") {
-                NHTerminalDefaults(tracking: $integration, notifications: $notifications, blocks: $blocks)
-                Text("Tracking and notification defaults apply to new local terminals.")
-                    .font(.caption).foregroundStyle(.secondary)
+            NHSetupFormRow(title: "Live previews") {
+                Toggle("Live previews", isOn: $previews).labelsHidden().toggleStyle(.switch).controlSize(.small)
             }
-            Section("Shell profiles") {
+            NHSetupFormRow(title: "Row height") {
+                Slider(value: $rowHeight, in: 32...92, step: 4) { Text("Row height") }.labelsHidden()
+                    .frame(maxWidth: 320)
+                Text("\(Int(rowHeight)) pt").monospacedDigit()
+            }
+        case .shortcuts:
+            ShortcutSection(shortcut: workspace.shortcut)
+        case .defaults:
+            NHTerminalDefaults(tracking: $integration, notifications: $notifications, blocks: $blocks)
+            Text("Tracking and notification defaults apply to new local terminals.")
+                .font(.caption).foregroundStyle(.secondary)
+        case .profiles, .themes:
+            NHSetupFormRow(title: "Profile", labelWidth: 126) {
                 Picker("Profile", selection: $selected) {
                     ForEach(workspace.saved.profiles.indices, id: \.self) { i in
                         Text(workspace.saved.profiles[i].name).tag(i)
                     }
-                }
+                }.labelsHidden()
+            }
+            if page == .profiles {
                 ProfileFields(
                     profile: $workspace.saved.profiles[selected], palettes: workspace.saved.palettes)
                 HStack {
@@ -65,64 +311,32 @@ struct Preferences: View {
                     Button("Remove…", role: .destructive) { removing = workspace.saved.profiles[selected] }
                         .disabled(workspace.saved.profiles.count < 2)
                 }
-                Section("Color Themes") {
+            } else {
+                NHSetupFormRow(title: "Current theme", labelWidth: 126) {
+                    Text(workspace.saved.profiles[selected].theme).foregroundStyle(.secondary)
+                    Spacer()
                     Button("Import iTerm Colors…") { importScheme() }
-                    Button("Browse Theme Repository…") { browsing = true }
-                        .sheet(isPresented: $browsing) {
-                            ThemeBrowser(workspace: workspace, profile: workspace.saved.profiles[selected])
+                }
+            }
+        case .hosts:
+            SSHHostSection(workspace: workspace, destination: $destination)
+        case .agent:
+            ForEach(ProviderRegistry.shared.names, id: \.self) { name in
+                NHSetupFormRow(title: name, labelWidth: 64) {
+                    Text(providers.paths[name] ?? "Unavailable").lineLimit(1).truncationMode(.middle)
+                        .textSelection(.enabled).help(providers.paths[name] ?? "Unavailable")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Choose…") {
+                        let panel = NSOpenPanel()
+                        panel.showsHiddenFiles = true
+                        if panel.runModal() == .OK, let file = panel.url {
+                            providers.preferred[name] = file.path
                         }
-                }
-                if !error.isEmpty { Text(error).foregroundStyle(.red) }
-            }
-            SSHHostSection(workspace: workspace)
-            ShortcutSection(shortcut: workspace.shortcut)
-            Section("Terminal Agent") {
-                ForEach(ProviderRegistry.shared.names, id: \.self) { name in
-                    LabeledContent(name) {
-                        Text(providers.paths[name] ?? "Unavailable").lineLimit(1).truncationMode(.middle)
-                        Button("Choose…") {
-                            let panel = NSOpenPanel()
-                            panel.showsHiddenFiles = true
-                            if panel.runModal() == .OK, let file = panel.url {
-                                providers.preferred[name] = file.path
-                            }
-                        }
-                        Button("Reset") { providers.preferred[name] = nil }
                     }
+                    Button("Reset") { providers.preferred[name] = nil }
                 }
             }
-        }.formStyle(.grouped).frame(minWidth: 520, idealWidth: 620, minHeight: 420, idealHeight: 610)
-            .alert(
-                "Remove profile?",
-                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                presenting: removing
-            ) { profile in
-                Button("Remove", role: .destructive) {
-                    let saved = workspace.saved
-                    guard saved.profiles.contains(profile), saved.profiles.count > 1,
-                        !saved.shells.values.contains(where: { $0.defaultProfile == profile.id }),
-                        !saved.layouts.contains(where: {
-                            $0.panes?.values.contains(where: { $0.profile == profile.id }) == true
-                        })
-                    else {
-                        error = "Change terminals and panes using this profile before removing it."
-                        return
-                    }
-                    selected = 0
-                    workspace.saved.profiles.removeAll { $0.id == profile.id }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text($0.name)
-            }
-            .onChange(of: workspace.profileToEdit, initial: true) { _, id in
-                guard let id, let index = workspace.saved.profiles.firstIndex(where: { $0.id == id }) else {
-                    return
-                }
-                selected = index
-                workspace.profileToEdit = nil
-            }
-            .task(id: providers.preferred) { await providers.refresh() }
+        }
     }
 
     private func addProfile(_ profile: TerminalProfile) {
@@ -157,7 +371,9 @@ private struct ProfileFields: View {
     @Binding var profile: TerminalProfile
     let palettes: [ShellPalette]
     var body: some View {
-        TextField("Name", text: $profile.name)
+        NHSetupFormRow(title: "Name", labelWidth: 126) {
+            TextField("Name", text: $profile.name).labelsHidden()
+        }
         NHTerminalStyleFields(profile: $profile, item: Optional<Binding<Shell>>.none) { selection in
             Picker("Color theme", selection: selection) {
                 ForEach(palettes) { Text($0.id).tag($0.id) }
@@ -203,14 +419,16 @@ struct SSHSheet: View {
 
 private struct SSHHostSection: View {
     @ObservedObject var workspace: Workspace
-    @State private var destination = ""
+    @Binding var destination: String
     @State private var pending: SSHHost?
     @State private var problem = ""
 
     var body: some View {
-        Section("SSH Hosts") {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(workspace.saved.availableHosts) { host in
-                LabeledContent(host.destination) {
+                HStack {
+                    Text(host.destination).lineLimit(1).truncationMode(.middle).help(host.destination)
+                    Spacer()
                     Button("Open SSH Shell") { open(host) }
                     Button("Forget Host…") { pending = host }
                 }
@@ -266,68 +484,73 @@ private struct SSHHostSection: View {
 
 }
 
+@Observable private final class ThemeDraft {
+    var address = ""
+    var draft: ThemeCollection?
+    var folder = ""
+    var query = ""
+    var selected: String?
+    var request: Task<Void, Never>?
+    var problem = ""
+}
+
 private struct ThemeBrowser: View {
     @ObservedObject var workspace: Workspace
     let profile: TerminalProfile
-    @Environment(\.dismiss) private var dismiss
-    @State private var address = ""
-    @State private var draft: ThemeCollection?
-    @State private var folder = ""
-    @State private var query = ""
-    @State private var selected: String?
-    @State private var request: Task<Void, Never>?
-    @State private var problem = ""
+    @Bindable var draftState: ThemeDraft
 
     private var catalog: ThemeCatalog? {
-        if let draft { return try? draft.catalog(folder) }
+        if let collection = draftState.draft { return try? collection.catalog(draftState.folder) }
         return workspace.saved.catalog
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Color Themes").font(.title2)
+            Text("Theme repository").font(.headline)
             HStack {
-                TextField("Public HTTPS Git repository", text: $address)
-                Button("Connect") { connect() }.disabled(address.isEmpty)
-            }.disabled(request != nil)
-            if request != nil { ProgressView().controlSize(.small) }
-            if let draft {
-                Picker("Folder", selection: $folder) {
-                    ForEach(draft.folders, id: \.self) { path in
+                TextField("Public HTTPS Git repository", text: $draftState.address)
+                Button("Connect") { connect() }.disabled(draftState.address.isEmpty)
+            }.disabled(draftState.request != nil)
+            if draftState.request != nil { ProgressView().controlSize(.small) }
+            if let collection = draftState.draft {
+                Picker("Folder", selection: $draftState.folder) {
+                    ForEach(collection.folders, id: \.self) { path in
                         Text(path.isEmpty ? "Repository root" : path).tag(path)
                     }
-                }.onChange(of: folder) { selected = nil }
+                }.onChange(of: draftState.folder) { draftState.selected = nil }
             }
             if let catalog {
                 Text(
                     "\(catalog.source.repository) · \(catalog.source.revision.prefix(8)) · \(catalog.skipped) skipped"
                 )
                 .font(.caption).lineLimit(1).truncationMode(.middle)
-                TextField("Filter themes", text: $query)
+                TextField("Filter themes", text: $draftState.query)
                 HStack {
-                    List(selection: $selected) {
+                    List(selection: $draftState.selected) {
                         ForEach(
                             catalog.entries.keys.filter {
-                                query.isEmpty || $0.localizedCaseInsensitiveContains(query)
+                                draftState.query.isEmpty || $0.localizedCaseInsensitiveContains(draftState.query)
                             }
                             .sorted(), id: \.self
                         ) { name in
                             Text(name).tag(name)
                         }
-                    }.frame(width: 210)
-                    if let selected, let entry = catalog.entries[selected] {
+                    }.frame(minWidth: 125, idealWidth: 190, maxWidth: 210)
+                    if let theme = draftState.selected, let entry = catalog.entries[theme] {
                         VStack {
-                            NHTerminalThemeSample(style: PaneStyle(profile: profile, palette: entry.palette))
-                            Button("Use \(selected) for \(profile.name)") {
+                            NHTerminalThemeSample(
+                                style: PaneStyle(profile: profile, palette: entry.palette),
+                                directory: "~/Projects/Caronte")
+                            Button("Use \(theme) for \(profile.name)") {
                                 apply(entry.palette, catalog: catalog)
                             }
                         }
                     } else {
                         ContentUnavailableView("Select a theme", systemImage: "paintpalette")
                     }
-                }
+                }.frame(height: 240)
                 HStack {
-                    if draft != nil {
+                    if draftState.draft != nil {
                         Button("Save Collection") { save(catalog) }
                         Button("Discard Draft") { reset() }
                     } else {
@@ -336,36 +559,29 @@ private struct ThemeBrowser: View {
                     }
                 }
             }
-            Spacer()
-            if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
-            HStack {
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-            }
-        }.padding(20).frame(width: 740, height: 500)
-            .onAppear { reset() }
-            .onDisappear { request?.cancel() }
+            if !draftState.problem.isEmpty { Text(draftState.problem).foregroundStyle(.red) }
+        }
     }
 
     private func reset() {
-        draft = nil
-        selected = nil
-        address = workspace.saved.catalog?.source.repository ?? ""
-        problem = ""
+        draftState.draft = nil
+        draftState.selected = nil
+        draftState.address = workspace.saved.catalog?.source.repository ?? ""
+        draftState.problem = ""
     }
 
     private func connect() {
-        request = Task {
-            defer { request = nil }
+        draftState.request = Task {
+            defer { draftState.request = nil }
             do {
-                let collection = try await ThemeCollection.connect(address)
+                let collection = try await ThemeCollection.connect(draftState.address)
                 try Task.checkCancellation()
                 let previous = workspace.saved.catalog?.source.folder ?? ""
-                folder = collection.folders.contains(previous) ? previous : collection.folders.first ?? ""
-                draft = collection
-                selected = nil
-                problem = ""
-            } catch { problem = error.localizedDescription }
+                draftState.folder = collection.folders.contains(previous) ? previous : collection.folders.first ?? ""
+                draftState.draft = collection
+                draftState.selected = nil
+                draftState.problem = ""
+            } catch { draftState.problem = error.localizedDescription }
         }
     }
 
@@ -375,18 +591,18 @@ private struct ThemeBrowser: View {
         do {
             try workspace.publish(next)
             reset()
-        } catch { problem = error.localizedDescription }
+        } catch { draftState.problem = error.localizedDescription }
     }
 
     private func apply(_ palette: ShellPalette, catalog: ThemeCatalog) {
         var next = workspace.saved
         guard let index = next.profiles.firstIndex(where: { $0.id == profile.id }) else {
-            problem = "This profile is no longer available."
+            draftState.problem = "This profile is no longer available."
             return
         }
         if let existing = next.palettes.first(where: { $0.id == palette.id }) {
             guard existing == palette else {
-                problem = "A different theme already uses this name."
+                draftState.problem = "A different theme already uses this name."
                 return
             }
         } else {
@@ -396,7 +612,7 @@ private struct ThemeBrowser: View {
         next.profiles[index].theme = palette.id
         do {
             try workspace.publish(next)
-            dismiss()
-        } catch { problem = error.localizedDescription }
+            reset()
+        } catch { draftState.problem = error.localizedDescription }
     }
 }

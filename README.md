@@ -1,45 +1,72 @@
-# Caronte for macOS
+# Caronte
 
-Caronte is a native macOS 14+ terminal. Its drawer organizes terminals and split layouts into groups. Open the same terminal from multiple groups to return to its existing pane. A local shell works without installing Virgy, Claude or Codex. Terminal Agent can use either installed CLI. The emulator is [upstream SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) 1.21.0.
+![The Crossing — A gold terminal prompt above the Caronte wordmark. Charon steers a ferry toward a golden gateway, leaving a glowing teal wake.](docs/images/caronte-banner.webp)
+
+**A native macOS terminal for local shells and SSH sessions.** Keep a build, a log stream and a service check together in one saved terminal. Close its window, come back through any project group, and pick up the shells that are still running.
+
+[Get started](docs/getting-started/README.md) · [User guides](docs/README.md) · [Shortcuts](docs/shortcuts/README.md) · [Build from source](docs/developer/README.md)
+
+![One Beacon terminal with test results on the left, live access logs above a service health check on the right, and two pane profiles](docs/images/workspace.png)
+
+## Your first terminal
+
+Caronte runs on macOS 14 or later. Local shells work without an AI provider or a separate Virgy installation.
+
+1. Press **⌘N**, choose **This Mac**, select a folder and click **Create and open**.
+2. Press **⌘D** to split right. Press **⇧⌘D** to split the focused pane down.
+3. Choose **Detach** to move the whole terminal into its own window. Close the window and choose **Open** in the drawer to return to the same running panes.
+
+**⌘W ends the focused pane.** Use the window close button when you want its shells to keep running.
+
+## Start work from the drawer
+
+![Beacon group with a live preview for a running build terminal and Start actions for local and SSH terminals](docs/images/drawer.png)
+
+Group related terminals, search by name or location, and put frequent destinations on the tab bar. A terminal linked to several groups still has one window. Hover for a live preview or use a global shortcut to bring the drawer over another app.
+
+**Start** launches a stopped local or SSH terminal in the background. **Open** brings the session into view, including any login prompt. For SSH, Caronte uses the Mac’s OpenSSH client and installs nothing on the server.
+
+[Organize the drawer](docs/drawer/README.md) · [Configure SSH](docs/ssh/README.md) · [Save a startup command](docs/terminals/README.md)
+
+## Keep context across windows
+
+- **Arrange panes.** Drag dividers, focus a neighbor from the keyboard, or maximize a pane and restore the split. Each pane has its own shell, zoom and optional profile. [Panes and windows](docs/panes-and-windows/README.md)
+- **Follow a command.** Search scrollback, expand tracked output, check elapsed time and exit status, or get a notification when a long local command finishes. [Command tracking](docs/command-tracking/README.md)
+- **Control the lifetime of a session.** Keep shells running through an app relaunch, stop all panes of a terminal, or delete the saved entry. Caronte checks the affected sessions before stopping them. [Session management](docs/sessions/README.md)
+
+![An expanded test command with its output, exit status, duration and actions to explain, copy or run again](docs/images/command-blocks.png)
+
+## Ask about the shell in front of you
+
+Press **⌘I** to open Terminal Agent in the current pane. Ask Claude or Codex to explain selected text, inspect a failure or propose a command. Review the operation, allow it once, grant that capability for the pane’s agent session or deny it. Review and revoke grants in **Session permissions**.
+
+![Terminal Agent asking for permission to run git status in the Beacon pane](docs/images/agent-approval.png)
+
+[Set up Terminal Agent](docs/terminal-agent/README.md) · [Review provider settings](docs/settings/README.md)
+
+## Make different environments easy to recognize
+
+Give monitoring panes a distinct color theme, set a larger font for a presentation, or change one terminal without changing the shared profile. Import iTerm colors or save a theme collection from a public Git repository for offline use. The drawer has its own themes, materials, light and dark modes, row sizes and per-display layouts.
+
+[Profiles and themes](docs/profiles-and-themes/README.md) · [Settings](docs/settings/README.md) · [Troubleshooting and recovery](docs/troubleshooting/README.md)
 
 ## Build and run
 
-Keep `caronte`, `nh-ui`, `terminal-kit` and `agent-providers` side by side. Use full Xcode with the Metal toolchain for the build. The project embeds the local Terminal Kit daemon and MCP server. Run `xcodegen generate` after editing either XcodeGen definition. Review the pinned SwiftTerm build plugin if Xcode prompts for approval.
+Keep `caronte`, `nh-ui`, `terminal-kit` and `agent-providers` in the same parent directory. From `caronte`, use full Xcode with the Metal toolchain. Review the SwiftTerm build plugin in Xcode if prompted.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-xcodebuild -scheme CaronteApp -configuration Debug -destination 'platform=macOS' -derivedDataPath build build
+xcodebuild -scheme CaronteApp -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath build build
 open build/Build/Products/Debug/Caronte.app
 ```
 
-Use ⌘N to create a terminal and the plus button to create a group. The editor remembers its size and keeps unsaved changes available when a save fails. A matching host, folder and executable offers **Use existing** or **Create another**. Choosing the existing terminal preserves its startup command. New and existing terminals link to the group where you opened the editor.
+The [developer guide](docs/developer/README.md) covers package setup, verification and reproducing the screenshots. The examples show a fictional project called Beacon.
 
-Choose **Start** to run a local shell while staying on the shelf. **Open** brings that same shell into view. **Detach** moves the whole layout into a separate window. **Dock** brings it back. Use **Rows** in the drawer header to adjust row height and live previews for all groups. Double-click the drawer header to reset its placement. Center, Compact and both side positions have separate geometry on each display.
+## External software
 
-Use the row menu to add shortcuts or link a terminal to a group. The global shortcut is initially unassigned. Use ⌘D or ⇧⌘D to split, ⌘F to search and ⌘I for Terminal Agent. Select the profile in each pane header. Open Settings to edit profiles, import iTerm colors, browse a public HTTPS Git theme repository and select provider executables. Choose a folder and save its collection for offline use. Forgetting the repository keeps installed themes.
-
-## SSH
-
-Save an OpenSSH alias or `user@hostname` in Settings. Choose it in New Terminal. Leave the directory at `~` and the shell and startup command empty for a normal interactive login. Caronte runs `/usr/bin/ssh -tt -- destination` in a local PTY. OpenSSH handles configuration, host keys and authentication in the terminal. Caronte installs nothing on the server.
-
-Enter an absolute remote directory manually if needed. An explicit directory, shell or startup command adds a quoted remote command that requires a POSIX-compatible login shell. Remote folder browsing and helper-based command tracking are unavailable. Existing host entries retain their identities and destinations. Caronte refuses to attach to an old helper-backed session and leaves it running.
-
-The local daemon can keep SSH connected across window closure or **Keep Running** on quit. A broken connection ends this session. To keep remote work across network loss, run a multiplexer such as tmux on the server and reattach after reconnecting.
-
-## Local data
-
-
-Closing the window leaves shells running. Use End Shell in the pane menu to stop work. On first launch Caronte imports an existing `workspace.json` under `~/Library/Application Support/Neural Harmonics/SwiftTerm` into `library.json`. It retains the source unchanged. Groups live in `groups.json` and private session records in `Sessions`. If loading fails, quit Caronte and back up the entire directory before restoring a known good copy of the affected file. Keep those records private. Appearance, window placement and CLI preferences use the `org.neuralharmonics.SwiftTerm` domain.
-
-## Verify
-
-After the Debug build, run `python3 -B Tests/direct_ssh.py` for an isolated loopback login and bundle checks. Run `sh Tests/workspace.sh` for the desktop fixture. It exercises the actual app module with temporary sessions, scripted providers and the embedded MCP server. Checks include corrupt workspace preservation, live read-only previews, search, profile persistence, shortcut conflicts, cross-pane approval isolation, pending approval and draft preservation across docking, remount and explicit shutdown.
-
-With both Debug builds available, run `python3 -B ../virgy/Tests/terminal_approval_isolation.py` to exercise simultaneous scripted decisions. The two fixture processes exchange only proposal IDs in a temporary directory. Neither decision may grant permissions or send input to the other shell.
-
-Optional live checks require authenticated CLIs on PATH. Each asks the CLI to echo a disposable variable and read only that command’s result. They can use provider quota.
-
-```sh
-sh Tests/workspace.sh Claude
-sh Tests/workspace.sh Codex
-```
+- **Apple tools** — [Xcode](https://developer.apple.com/xcode/) with Swift and Metal builds the macOS 14+ app. The project uses the selected toolchain. [XcodeGen](https://github.com/yonaskolb/XcodeGen) is only needed to regenerate project definitions.
+- **Local packages** — the sibling checkouts provide shared UI (`nh-ui`), shell sessions and the embedded tools server (`terminal-kit`), and provider integrations (`agent-providers`). Their revisions follow the local workspace.
+- **Terminal and rendering** — [SwiftTerm 1.21.0](https://github.com/migueldeicaza/SwiftTerm) emulates the terminal. [MarkdownUI 2.4.1](https://github.com/gonzalezreal/swift-markdown-ui) renders formatted content with [swift-cmark 0.9.0](https://github.com/swiftlang/swift-cmark) and [NetworkImage 6.0.1](https://github.com/gonzalezreal/NetworkImage). [ArgumentParser 1.8.2](https://github.com/apple/swift-argument-parser) supports command-line tooling. See the [Swift package lockfile](CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved).
+- **Optional features** — macOS [OpenSSH](https://www.openssh.com/) handles SSH. [Git](https://git-scm.com/) fetches theme repositories. Terminal Agent uses an installed, authenticated [Claude Code](https://code.claude.com/) or [Codex](https://github.com/openai/codex) CLI. These use installed versions.
+- **Tests** — [Python 3](https://www.python.org/) runs fixtures. The loopback test also uses the system OpenSSH tools. See the [test instructions](docs/developer/README.md).

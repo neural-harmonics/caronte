@@ -23,6 +23,10 @@ with subprocess.Popen([helper], stdin=subprocess.PIPE, stdout=subprocess.PIPE, t
     call("initialize")
     assert len(call("tools/list")["tools"]) == 8
     assert call("tools/call", name="terminal_status", arguments=dict(pane="other"))["isError"]
+    if os.environ.get("CARONTE_DOCS"):
+        call("tools/call", name="terminal_run", arguments=dict(
+            command="git status --short --branch", purpose="Check the current branch and list uncommitted changes."))
+        sys.exit(0)
     receipt = call("tools/call", name="terminal_run", arguments=dict(command="echo isolated", purpose="Check selected pane"))
     assert not receipt["isError"], receipt
     identifier = json.loads(receipt["content"][0]["text"])["command_id"]

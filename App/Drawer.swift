@@ -9,12 +9,11 @@ struct Drawer: View {
     @ObservedObject var workspace: Workspace
     @ObservedObject var service: NHDrawerService
     @EnvironmentObject var providers: Providers
-    @Environment(\.openSettings) private var settings
     @AppStorage("drawerDisplay") private var display = ""
     @AppStorage("drawerPresentation") private var presentation = NHDrawerPresentation.center
     private var rows = NHDrawerRows()
     @AppStorage("drawerAboveApps") private var pinned = false
-    @State private var deleting: Shell?
+    @State private var pending: Workspace.TerminalRequest?
     @State private var failure: String?
     private var appearance = NHAppearanceSettings()
 
@@ -23,16 +22,10 @@ struct Drawer: View {
     }
 
     private var all: [NHDrawerResourceID] {
-        workspace.saved.layouts.flatMap { layout in
-            let panes = layout.tree.terminals.map { NHDrawerResourceID("terminal", $0) }
-            return panes.count > 1 ? [NHDrawerResourceID("layout", layout.id)] + panes : panes
-        }
+        workspace.saved.layouts.map(\.resource)
     }
 
     private func title(_ resource: NHDrawerResourceID) -> String {
-        if resource.kind == "layout" {
-            return workspace.saved.layouts.first { $0.id == resource.id }?.name ?? "Layout"
-        }
         return workspace.saved.shells[resource.id]?.title ?? "Terminal"
     }
 
@@ -40,12 +33,9 @@ struct Drawer: View {
         let query = service.state.search
         if query.isEmpty { return group?.members ?? all }
         return all.compactMap { resource -> (NHDrawerResourceID, Int, String)? in
-            let ids =
-                resource.kind == "layout"
-                ? workspace.saved.layouts.first { $0.id == resource.id }?.tree.terminals ?? []
-                : [resource.id]
+            let ids = workspace.saved.layout(for: resource.id)?.tree.terminals ?? []
             let names = service.state.tabs.filter { $0.members.contains(resource) }.map(\.title)
-            let fields = ids.compactMap { workspace.saved.shells[$0] }.flatMap {
+            let fields = ([workspace.saved.shells[resource.id]].compactMap { $0 } + ids.compactMap(workspace.saved.paneShell)).flatMap {
                 [$0.title, $0.folder, $0.unavailableHost ?? $0.remote?.destination ?? "Local"]
             }
             let name = title(resource)
@@ -71,10 +61,14 @@ struct Drawer: View {
         Button("Open") { open(resource) }
         if let shell = workspace.saved.shells[resource.id], resource.kind == "terminal" {
             Button("Edit Terminal…") { workspace.editTerminal(shell) }
-            Button("Delete Terminal…", role: .destructive) { deleting = shell }
-                .disabled(
-                    shell.terminalRecord != nil
-                        || workspace.saved.owner(of: shell.id).map { workspace.windows[$0.id] != nil } == true)
+            if let layout = workspace.saved.layout(for: shell.id), workspace.hasSessions(layout) {
+                Button("Stop Terminal…", role: .destructive) {
+                    perform { pending = try workspace.terminalRequest(.stop, for: shell) }
+                }
+            }
+            Button("Delete Terminal…", role: .destructive) {
+                perform { pending = try workspace.terminalRequest(.delete, for: shell) }
+            }
         }
         if service.state.tabs.contains(where: { $0.id == .resource(resource) }) {
             Button("Remove from tab bar") { perform { try service.deleteTab(.resource(resource)) } }
@@ -100,7 +94,7 @@ struct Drawer: View {
     private func snapshot(_ tree: TerminalTree) -> AnyView {
         switch tree {
         case .pane(let id):
-            guard let record = workspace.saved.shells[id]?.terminalRecord else {
+            guard let record = workspace.saved.paneShell(id)?.sessionRecord else {
                 return AnyView(Color.secondary.opacity(0.15).overlay(Image(systemName: "terminal")))
             }
             return AnyView(LivePanePreview(record: record, style: workspace.saved.style(id)))
@@ -124,10 +118,10 @@ struct Drawer: View {
 
     private func row(_ resource: NHDrawerResourceID) -> some View {
         let shell = resource.kind == "terminal" ? workspace.saved.shells[resource.id] : nil
-        let layout = workspace.saved.layouts.first { $0.id == resource.id }
-        let tree = shell.map { TerminalTree.pane($0.id) } ?? layout?.tree
+        let layout = workspace.saved.layout(for: resource.id)
+        let tree = layout?.tree
         let preview = tree.flatMap { tree -> AnyView? in
-            guard tree.terminals.contains(where: { workspace.saved.shells[$0]?.terminalRecord != nil })
+            guard tree.terminals.contains(where: { workspace.saved.paneShell($0)?.sessionRecord != nil })
             else {
                 return AnyView(snapshot(tree))
             }
@@ -138,7 +132,7 @@ struct Drawer: View {
                 open(resource)
             } label: {
                 let hosts =
-                    tree?.terminals.compactMap { workspace.saved.shells[$0] }.map {
+                    tree?.terminals.compactMap(workspace.saved.paneShell).map {
                         $0.unavailableHost ?? $0.remote?.destination ?? "Local"
                     } ?? []
                 NHTerminalRowLabel(
@@ -148,30 +142,25 @@ struct Drawer: View {
                     search: service.state.search.isEmpty ? nil : (service.state.search, appearance.palette.accent))
             }.buttonStyle(.plain)
         } status: {
-            if let shell, let runtime = workspace.runtimes[shell.id] {
-                if shell.unavailableHost != nil {
-                    Text("SSH unavailable")
-                } else {
-                    RuntimeStatus(
-                        link: runtime.link, running: shell.terminalRecord != nil,
-                        start: shell.remote == nil ? { workspace.startInBackground(shell) } : nil)
+            if workspace.endingTerminals.contains(resource.id) {
+                Text("Stopping…")
+            } else if let shell, let layout, layout.tree.terminals.count == 1, let runtime = workspace.runtimes[layout.focus] {
+                RuntimeStatus(shell: shell, runtime: runtime, running: workspace.hasSessions(layout)) {
+                    workspace.startInBackground(shell)
                 }
             } else if let layout {
                 let ids = layout.tree.terminals
                 NHTerminalShelfStatus.layout(
-                    running: ids.filter { workspace.saved.shells[$0]?.terminalRecord != nil }.count, total: ids.count)
+                    running: ids.filter { workspace.saved.paneShell($0)?.sessionRecord != nil }.count, total: ids.count)
             }
         } actions: {
-            let owner = layout?.id ?? workspace.saved.owner(of: resource.id)?.id
+            let owner = layout?.id
             NHTerminalRowActions(
                 id: resource.id, title: title(resource),
                 detached: owner.flatMap { workspace.windows[$0] } != nil,
                 open: { open(resource) },
                 detach: {
-                    perform {
-                        try workspace.open(resource)
-                        workspace.detach(providers)
-                    }
+                    perform { try workspace.detach(resource, providers: providers) }
                 },
                 dock: { perform { try workspace.dock(resource) } })
             Menu {
@@ -181,6 +170,7 @@ struct Drawer: View {
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).nhDrawerControl("More actions")
         }.contextMenu { actions(resource) }.draggable(service.dragToken(for: resource))
+            .disabled(workspace.endingTerminals.contains(resource.id))
     }
 
     private var shelf: some View {
@@ -221,9 +211,6 @@ struct Drawer: View {
                 if showingPane { NHToolbarButton(title: "Back", symbol: "chevron.left", action: back) }
                 Text("Caronte").font(.headline).lineLimit(1).allowsHitTesting(false)
                 Spacer(minLength: 4)
-                if showingPane {
-                    NHToolbarButton(title: "Detach", symbol: "arrow.up.right.square") { workspace.detach(providers) }
-                }
                 ViewThatFits(in: .horizontal) {
                     HStack {
                         NHRowOptionsButton(scope: "Applies to all terminal groups")
@@ -236,7 +223,7 @@ struct Drawer: View {
                             ForEach(NHDrawerPresentation.allCases, id: \.self) { Text($0.rawValue) }
                         }
                         Toggle("Live previews", isOn: rows.$previews)
-                        Button("Row settings…") { settings() }
+                        Button("Row settings…") { workspace.showSettings(providers, page: .drawer) }
                     } label: {
                         Image(systemName: "ellipsis")
                     }
@@ -246,14 +233,14 @@ struct Drawer: View {
                     title: pinned ? "Unpin" : "Pin above other apps", symbol: pinned ? "pin.fill" : "pin",
                     selected: pinned
                 ) { pinned.toggle() }
-                NHToolbarButton(title: "Settings", symbol: "gear") { settings() }
+                NHToolbarButton(title: "Settings", symbol: "gear") { workspace.showSettings(providers) }
                 NHToolbarButton(title: "Hide Drawer", symbol: "xmark") { workspace.controller.hide() }
             }.nhDragBar { workspace.controller.reset(presentation, expanded: showingPane) }
             NHDrawerView(service: service) {
                 if showingPane {
                     WorkspaceView(workspace: workspace).id(workspace.drawerMount)
                 } else {
-                    shelf
+                    shelf.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
             }
         }.frame(minWidth: 620, minHeight: 420)
@@ -287,15 +274,27 @@ struct Drawer: View {
                 SSHSheet().environmentObject(workspace)
             }
             .alert(
-                "Delete saved terminal?",
+                pending?.action == .stop ? "Stop terminal?" : "Delete saved terminal?",
                 isPresented: Binding(
-                    get: { deleting != nil },
-                    set: { if !$0 { deleting = nil } }), presenting: deleting
-            ) { shell in
-                Button("Delete", role: .destructive) { perform { try workspace.delete(shell) } }
+                    get: { pending != nil },
+                    set: { if !$0 { pending = nil } }), presenting: pending
+            ) { request in
+                Button(request.action == .stop ? "Stop Terminal" : "Delete Terminal", role: .destructive) {
+                    Task {
+                        do { try await workspace.endTerminal(request) }
+                        catch { failure = error.localizedDescription }
+                    }
+                }
                 Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Remove " + $0.title + " from the library and all groups?")
+            } message: { request in
+                let name = "“" + request.shell.title + "”"
+                let count = request.sessions.count
+                let warning = count == 1 ? "Running work in this pane will end." : "Running work in all \(count) panes will end."
+                if request.action == .stop {
+                    Text("Stop " + name + "? " + warning + " The terminal will stay in your library and groups.")
+                } else {
+                    Text("Remove " + name + " from the library, groups and tab bar?" + (count > 0 ? " " + warning : ""))
+                }
             }
             .alert(
                 "Caronte",
@@ -331,27 +330,34 @@ struct Drawer: View {
     }
 }
 
-private struct RuntimeStatus: View {
+struct RuntimeStatus: View {
+    let shell: Shell
     @ObservedObject var link: ShellConnection
     @ObservedObject var agent: TerminalAgent
     let running: Bool
+    let runtime: PaneRuntime
+    let start: () -> Void
 
-    let start: (() -> Void)?
-    init(link: ShellConnection, running: Bool, start: (() -> Void)?) {
-        self.start = start
-        self.link = link
-        self.agent = link.agent
+    init(shell: Shell, runtime: PaneRuntime, running: Bool, start: @escaping () -> Void) {
+        self.shell = shell
+        self.link = runtime.link
+        self.agent = runtime.link.agent
         self.running = running
+        self.runtime = runtime
+        self.start = start
     }
-    var body: some View {
-        if let activity = agent.activity {
-            NHTerminalShelfStatus.agent(activity)
-        } else if let start, !running, link.status == "Starting" || link.status.hasPrefix("Finished") {
-            NHTerminalShelfStatus.start(layout: false, action: start)
-        } else {
-            NHTerminalShelfStatus.shell(link.status == "Starting" ? (running ? "Running" : "Stopped") : link.status)
+
+    var status: NHTerminalShelfStatus {
+        if shell.unavailableHost != nil { return .shell("SSH unavailable") }
+        if shell.remote != nil && link.readiness == .authentication { return .shell("Needs input") }
+        if let activity = agent.activity { return .agent(activity) }
+        if !running && runtime.canStartInBackground {
+            return .start(layout: false, action: start)
         }
+        return .shell(link.status == "Starting" && runtime.task == nil ? "Running" : link.status)
     }
+
+    var body: some View { status }
 }
 
 private struct DrawerAnchor: NSViewRepresentable {
@@ -365,6 +371,9 @@ private struct DrawerAnchor: NSViewRepresentable {
         DispatchQueue.main.async {
             guard let window = view.window else { return }
             window.level = pinned ? .floating : .normal
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                window.standardWindowButton(button)?.isHidden = true
+            }
             guard controller.window !== window else { return }
             let open = openWindow
             controller.reopen = { open(id: "workspace") }
@@ -372,9 +381,6 @@ private struct DrawerAnchor: NSViewRepresentable {
             window.styleMask.insert(.fullSizeContentView)
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
-            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                window.standardWindowButton(button)?.isHidden = true
-            }
             window.minSize = NSSize(width: 620, height: 420)
             controller.attach(window, legacyFrame: "SwiftTerm.workspace.v1", expanded: expanded)
             controller.position(presentation, expanded: expanded)

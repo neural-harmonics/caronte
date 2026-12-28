@@ -1,0 +1,35 @@
+# Panes and windows
+
+One saved terminal can hold several independent shells. The drawer lists the terminal once, even when it contains many panes.
+
+![Beacon with a development shell, a monitoring pane and a service check sharing one window](../images/workspace.png)
+
+## Build a three-pane layout
+
+1. Press **⌘D** to split the first pane to the right.
+2. In the right pane, choose the **Monitoring** profile from its header. Run a log viewer there.
+3. Press **⇧⌘D** to split down. Use the bottom pane for service checks. Assign **Development** to that pane if you want to distinguish it from the log.
+4. Drag the dividers to adjust proportions. Click inside a pane or use **⌥⌘** with an arrow key to focus a neighbor.
+
+New splits use the same host, skip the saved startup command and inherit the source pane’s profile unless you choose another one. If Caronte knows the current local folder and it still exists, the new pane starts there. Otherwise it uses the configured directory.
+
+## Work with one pane
+
+Right-click in the pane you want to change. Choose **Maximize Pane** to give it the entire area. The other shells keep running. Right-click again and choose **Restore Pane** to bring the splits back.
+
+![Pane context menu showing Find, Explain Screen, Split Pane, Maximize Pane, Profile and Close Pane](../images/pane-menu.png)
+
+- **Split Pane** offers direction and profile choices.
+- **Profile** changes this pane. **Terminal Settings…** edits the whole saved terminal.
+- **Find…** searches the current pane. **Explain Selection** appears when text is selected. Otherwise use **Explain Screen**.
+- The pane header’s **…** menu also offers **Explain Last Command** when a tracked result exists. **Restart Shell** ends work in that pane and starts a new shell.
+
+## Move the whole terminal
+
+Click **Detach** at the right end of the toolbar below the tabs, or use the drawer row’s detach control. The whole arrangement moves to one window. **Open** from another group focuses that window. **Dock** at the top left brings it back into the drawer.
+
+![A detached terminal with Dock in the upper left and split, search and agent controls in the title bar](../images/detached.png)
+
+Use the window’s close button to preserve the shells. The **×** in a pane header, **Close Pane**, **⌘W** and **⇧⌘W** end the targeted pane. Caronte asks for confirmation when work is active or its state is uncertain. On exit, focus moves to a surviving pane. After the last shell exits, reopening starts one fresh pane.
+
+[Session management](../sessions/README.md) · [Keyboard shortcuts](../shortcuts/README.md) · [All guides](../README.md)
