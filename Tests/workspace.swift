@@ -279,7 +279,7 @@ import TerminalKit
         print("PASS Settings persisted across processes and restored an undersized save at the minimum height")
         print("PASS independent Settings header, resize, move, refocus and reopen")
     }
-    func capture(_ content: NSView, name: String) throws {
+    func capture(_ content: NSView, name: String, background: CGColor? = nil) throws {
         if let path = ProcessInfo.processInfo.environment["CARONTE_TOOLBAR_CAPTURE_DIR"] {
             let directory = URL(fileURLWithPath: path)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -287,6 +287,12 @@ import TerminalKit
                 throw CocoaError(.fileWriteUnknown, userInfo: [NSDebugDescriptionErrorKey: "Capture \(name) \(content.bounds)"])
             }
             content.cacheDisplay(in: content.bounds, to: image)
+            // SwiftTerm clears its drawing surface to reveal the backing layer.
+            if let background, let context = NSGraphicsContext(bitmapImageRep: image)?.cgContext {
+                context.setBlendMode(.destinationOver)
+                context.setFillColor(background)
+                context.fill(content.bounds)
+            }
             guard let data = image.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
             try data.write(to: directory.appendingPathComponent(name + ".png"))
         }
@@ -326,6 +332,10 @@ import TerminalKit
         }
         try capture(content, name: name)
     }
+    func previewTerminal(_ view: NSView) -> TerminalView? {
+        if let terminal = view as? TerminalView { return terminal }
+        return view.subviews.lazy.compactMap(previewTerminal).first
+    }
     let runtime = workspace.runtimes[first]
     try checkToolbar(window, detached: false, name: "docked")
     if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
@@ -346,6 +356,18 @@ import TerminalKit
     wait("detached owner") { runtime?.view?.window === workspace.terminalWindow && workspace.detached }
     let firstWindow = workspace.terminalWindow!
     try checkToolbar(firstWindow, detached: true, name: "detached")
+    let originalProfile = workspace.saved.layout.state(first).profile
+    for profile in [workspace.saved.profiles[2].id, originalProfile] {
+        workspace.updatePane(first) { $0.profile = profile }
+        let style = workspace.saved.style(first)
+        wait("detached drawer matches " + style.profile.name) {
+            let color = ShellPalette.color(style.palette.background)
+            return previewTerminal(window.contentView!)?.nativeBackgroundColor == color
+                && runtime?.view?.nativeBackgroundColor == color
+        }
+        try capture(window.contentView!, name: "drawer-" + style.profile.name)
+        precondition(a.hasControl)
+    }
     if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
         if drawerHadFocus || app.isActive {
             wait("detached keyboard focus") { firstWindow.isKeyWindow }
@@ -443,12 +465,33 @@ import TerminalKit
     preview.frame = NSRect(x: 0, y: 0, width: 210, height: 115)
     window.contentView!.addSubview(preview)
     func previewContains(_ text: String, in view: NSView) -> Bool {
-        if let terminal = view as? TerminalView {
-            return String(decoding: terminal.getTerminal().getBufferAsData(), as: UTF8.self).contains(text)
-        }
-        return view.subviews.contains { previewContains(text, in: $0) }
+        guard let terminal = previewTerminal(view) else { return false }
+        return String(decoding: terminal.getTerminal().getBufferAsData(), as: UTF8.self).contains(text)
     }
     wait("initial pane preview") { previewContains("αβγ-123", in: preview) }
+    let previewRecord = workspace.saved.shells[first]!.terminalRecord!
+    var previewStyle = workspace.saved.style(first)
+    func checkIdlePreview(_ name: String) throws {
+        preview.rootView = LivePanePreview(record: previewRecord, style: previewStyle)
+        wait(name) {
+            guard let pane = previewTerminal(preview) else { return false }
+            return pane.nativeBackgroundColor == ShellPalette.color(previewStyle.palette.background)
+                && pane.font == previewStyle.profile.font && previewContains("αβγ-123", in: preview)
+        }
+        let background = previewTerminal(preview)!.layer!.backgroundColor!
+        precondition(background == ShellPalette.color(previewStyle.palette.background).cgColor)
+        try capture(preview, name: name, background: background)
+        precondition(a.hasControl)
+    }
+    previewStyle.palette = .paper
+    previewStyle.profile.theme = previewStyle.palette.id
+    try checkIdlePreview("caronte-paper")
+    // An installed theme may change without changing its identifier.
+    previewStyle.palette.background = ShellPalette.midnight.background
+    previewStyle.palette.foreground = ShellPalette.midnight.foreground
+    try checkIdlePreview("caronte-dark")
+    previewStyle.profile.points += 3
+    try checkIdlePreview("caronte-zoom")
     a.view!.send(txt: "printf 'preview-%d\\n' 456\r")
     wait("live pane preview") { previewContains("preview-456", in: preview) && a.promptReady }
     preview.removeFromSuperview()
