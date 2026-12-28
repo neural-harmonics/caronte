@@ -309,13 +309,21 @@ import TerminalKit
             let item = marker(content, symbol)!
             return item.convert(item.bounds, to: nil)
         }
-        let buttons = ["rectangle.grid.2x2", "network", "rectangle.split.2x1", "rectangle.split.1x2",
+        precondition(marker(content, "rectangle.grid.2x2") == nil, "Unexpected Pane Previews button")
+        let buttons = ["network", "rectangle.split.2x1", "rectangle.split.1x2",
                        "magnifyingglass", "sparkles", action].map(rect)
         for (index, frame) in buttons.enumerated() {
             precondition(frame.width > 0 && abs(frame.midY - buttons[0].midY) < 1)
             precondition(!buttons.prefix(index).contains { $0.intersects(frame) })
         }
-        if !detached { precondition(rect("chevron.left").minY > buttons[0].maxY) }
+        if detached {
+            let expand = "arrow.down.left.and.arrow.up.right"
+            let restore = "arrow.up.right.and.arrow.down.left"
+            precondition(marker(content, host.isZoomed ? restore : expand) != nil)
+            precondition(marker(content, host.isZoomed ? expand : restore) == nil)
+        } else {
+            precondition(rect("chevron.left").minY > buttons[0].maxY)
+        }
         try capture(content, name: name)
     }
     let runtime = workspace.runtimes[first]
@@ -351,7 +359,13 @@ import TerminalKit
         precondition(firstWindow.minSize == NSSize(width: 580, height: 420), "min \(firstWindow.minSize), content \(firstWindow.contentMinSize)")
         firstWindow.setFrame(NSRect(origin: original.origin, size: firstWindow.minSize), display: true)
         try checkToolbar(firstWindow, detached: true, name: "minimum-detached")
+        firstWindow.performZoom(nil)
+        wait("zoom detached terminal") { firstWindow.isZoomed }
+        try checkToolbar(firstWindow, detached: true, name: "zoomed-detached")
         firstWindow.setFrame(original, display: true)
+        wait("manual resize clears Zoom") { !firstWindow.isZoomed }
+        try checkToolbar(firstWindow, detached: true, name: "resized-detached")
+        precondition(workspace.saved.shells[first]!.terminalRecord?.secret == firstSecret)
         print("PASS minimum toolbar sizes")
     }
     UserDefaults.standard.set(false, forKey: "drawerAboveApps")

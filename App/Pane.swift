@@ -57,6 +57,7 @@ struct Pane: View {
     private var header: some View {
         HStack(spacing: 9) {
             Image(systemName: shell.remote == nil ? "terminal" : "network")
+                .help(shell.remote?.destination ?? "Local terminal")
             Text(link.activity.directory ?? shell.folder).lineLimit(1).truncationMode(.head)
             Spacer(minLength: 2)
             if link.status != "Running" { Text(link.status).foregroundStyle(.secondary) }
@@ -98,6 +99,7 @@ struct Pane: View {
             } label: {
                 Image(systemName: "ellipsis.circle")
             }.menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("Pane actions").help("Pane actions")
             Button { workspace.closePane(id) } label: {
                 Image(systemName: "xmark")
             }.buttonStyle(.plain).help("Close Pane").accessibilityLabel("Close Pane")

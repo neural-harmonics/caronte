@@ -198,41 +198,10 @@ struct WorkspaceView: View {
 struct TerminalControls: View {
     @ObservedObject var workspace: Workspace
     let layout: TerminalLayout
-    @State private var previews = false
 
     var body: some View {
         HStack(spacing: 6) {
-            NHToolbarButton(title: "Pane Previews", symbol: "rectangle.grid.2x2") { previews.toggle() }
-                .popover(isPresented: $previews) {
-                    ScrollView {
-                        LazyVGrid(columns: [GridItem(.fixed(210)), GridItem(.fixed(210))], spacing: 14) {
-                            ForEach(layout.tree.terminals, id: \.self) { id in
-                                if let shell = workspace.saved.paneShell(id) {
-                                    Button {
-                                        previews = false
-                                        workspace.focusPane(id)
-                                        if let view = workspace.runtimes[id]?.view {
-                                            view.window?.makeFirstResponder(view)
-                                        }
-                                    } label: {
-                                        VStack(alignment: .leading) {
-                                            if let record = shell.sessionRecord {
-                                                LivePanePreview(record: record, style: workspace.saved.style(id))
-                                                    .frame(width: 210, height: 115).clipShape(
-                                                        RoundedRectangle(cornerRadius: 5))
-                                            } else {
-                                                Text("Stopped").frame(width: 210, height: 115)
-                                            }
-                                            Label(shell.title, systemImage: "terminal").lineLimit(1)
-                                        }
-                                    }.buttonStyle(.plain)
-                                }
-                            }
-                        }.padding()
-                    }.frame(
-                        width: 466, height: min(480, 180 * ceil(Double(layout.tree.terminals.count) / 2)))
-                }
-            NHToolbarButton(title: "SSH", symbol: "network") {
+            NHToolbarButton(title: "Open SSH Shell", symbol: "network") {
                 workspace.controller.show()
                 workspace.showingSSH = true
             }
@@ -242,8 +211,8 @@ struct TerminalControls: View {
             NHToolbarButton(title: "Split Down", symbol: "rectangle.split.1x2") {
                 workspace.split(beside: layout.focus, right: false)
             }
-            NHToolbarButton(title: "Find", symbol: "magnifyingglass") { workspace.runtimes[layout.focus]?.link.finder.open() }
-            NHToolbarButton(title: "Terminal Agent", symbol: "sparkles") { workspace.runtimes[layout.focus]?.link.toggleAgent() }
+            NHToolbarButton(title: "Find in this pane", symbol: "magnifyingglass") { workspace.runtimes[layout.focus]?.link.finder.open() }
+            NHToolbarButton(title: "Toggle Terminal Agent", symbol: "sparkles") { workspace.runtimes[layout.focus]?.link.toggleAgent() }
         }
     }
 }

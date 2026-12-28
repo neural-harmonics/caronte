@@ -232,7 +232,7 @@ struct Drawer: View {
                     } label: {
                         Image(systemName: "ellipsis")
                     }
-                    .fixedSize().accessibilityLabel("Drawer options")
+                    .fixedSize().accessibilityLabel("Drawer options").help("Drawer options")
                 }
                 NHToolbarButton(
                     title: pinned ? "Unpin" : "Pin above other apps", symbol: pinned ? "pin.fill" : "pin",
