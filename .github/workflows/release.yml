@@ -92,7 +92,7 @@ jobs:
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
           # The SwiftTerm plugin approval applies only to this reviewed dependency graph.
           shasum -a 256 -c <<'HASHES'
-          cb31a52686bc8a521ed2ec1037407fdd1046746c2174c1f59357bcbeafc13b5b  caronte/CaronteApp.xcodeproj/project.pbxproj
+          9b0c828ede13e11769941bf55edb4518a99aa4fdf3988151c74e26e8b6f52b25  caronte/CaronteApp.xcodeproj/project.pbxproj
           789aa6146b25388d990dc200285ee0722827aa213795e2c89ceb7356b999543f  caronte/CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
           a025760c8c1e39e602601b14a41b3ef6f795270dfb0a91b7d95f2fabd7f66847  nh-ui/Package.swift
           14a4089df3a7479270339714c67199e08d10586f907ae368f89bc72cbf9fac7b  terminal-kit/Package.swift

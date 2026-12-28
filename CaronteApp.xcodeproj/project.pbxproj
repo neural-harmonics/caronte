@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0A3B2670C04F4029F96A22A9 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 900848E7959A8AA50F578E73 /* AppIcon.icon */; };
 		0BD4A2B62C953BB6124492A1 /* NHWindows in Frameworks */ = {isa = PBXBuildFile; productRef = A6CB862EE582772F11D45E27 /* NHWindows */; };
 		11413C2EB8943A3C6AD7E545 /* NHTerminalUI in Frameworks */ = {isa = PBXBuildFile; productRef = 47058C0BC0EA07077D9C346D /* NHTerminalUI */; };
 		1F9E417BF16B2C4BDF248B58 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE49E4E86F674C21B180FF1 /* main.swift */; };
@@ -68,6 +69,7 @@
 		8040D449565903A4EF28282E /* TerminalDaemon */ = {isa = PBXFileReference; includeInIndex = 0; path = TerminalDaemon; sourceTree = BUILT_PRODUCTS_DIR; };
 		831017B08A98B7F66FD60097 /* Drawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drawer.swift; sourceTree = "<group>"; };
 		8CE49E4E86F674C21B180FF1 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		900848E7959A8AA50F578E73 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		A121C1A0CF2E884AF8BEEC46 /* TerminalTools */ = {isa = PBXFileReference; includeInIndex = 0; path = TerminalTools; sourceTree = BUILT_PRODUCTS_DIR; };
 		A63F05F770BAC7327B7027ED /* Providers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
 		A6E4451250390985C41D53AC /* nh-ui */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "nh-ui"; path = "../nh-ui"; sourceTree = SOURCE_ROOT; };
@@ -119,12 +121,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		2EF3046F6B1C6456659967B5 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				900848E7959A8AA50F578E73 /* AppIcon.icon */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		51BF01D579CA441EB82E36B1 = {
 			isa = PBXGroup;
 			children = (
 				13C49225B058384192E2122A /* LICENSE */,
 				CE93F8F71F80506813779E5A /* App */,
 				BE463954405BE6C969903418 /* Packages */,
+				2EF3046F6B1C6456659967B5 /* Resources */,
 				F5268352DA82003AE27D3D09 /* TerminalDaemon */,
 				84606E989917C4393966DFD1 /* TerminalTools */,
 				6A8A3BDB5D8002C977E4CABD /* Products */,
@@ -306,6 +317,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0A3B2670C04F4029F96A22A9 /* AppIcon.icon in Resources */,
 				D2649D97F68BC712B392A3C6 /* LICENSE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

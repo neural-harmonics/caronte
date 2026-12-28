@@ -1,0 +1,16 @@
+{
+  "fill" : { "solid" : "srgb:0.03000,0.06600,0.18000,1.00000" },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name" : "Caronte.png",
+          "name" : "Caronte",
+          "position" : { "scale" : 1.18, "translation-in-points" : [0, 0] }
+        }
+      ]
+    }
+  ],
+  "supported-platforms" : { "squares" : ["macOS"] }
+}

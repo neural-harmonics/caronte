@@ -22,6 +22,8 @@ targets:
     productName: Caronte
     sources:
       - path: App
+      - path: Resources/AppIcon.icon
+        buildPhase: resources
       - path: LICENSE
         buildPhase: resources
     settings:
