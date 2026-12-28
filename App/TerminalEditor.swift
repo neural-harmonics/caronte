@@ -51,7 +51,7 @@ struct TerminalEditor: View {
             Text(draft.title).lineLimit(1)
             NHTerminalThemeSample(
                 style: PaneStyle(profile: profile, palette: palette),
-                tracking: draft.integration != false, directory: draft.folder)
+                tracking: draft.integration != false, directory: draft.folder, project: workspace.themePreviewProject)
             Text("\(profile.name) · \(profile.points) pt · \(palette.id)").foregroundStyle(.secondary)
         }
     }
@@ -94,10 +94,13 @@ struct TerminalEditor: View {
             }
             Text("Changes below apply only to this terminal. Panes with their own profile keep it.")
                 .font(.caption).foregroundStyle(.secondary)
-            NHTerminalStyleFields(profile: .constant(profile), item: $draft) { selection in
-                Picker("Color theme", selection: selection) {
-                    ForEach(workspace.saved.palettes) { Text($0.id).tag($0.id) }
-                }.labelsHidden()
+            NHTerminalStyleFields(profile: .constant(profile), item: $draft) { _ in
+                NHTerminalThemePicker(
+                    store: workspace, profile: profile,
+                    selection: Binding(
+                        get: { draft.themeOverride ?? "" },
+                        set: { draft.themeOverride = $0.isEmpty ? nil : $0 }
+                    ), inherits: true, tracking: draft.integration != false)
             }
             Divider()
             if draft.remote == nil {

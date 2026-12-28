@@ -13,6 +13,8 @@ struct TerminalLibrary: Codable {
     let profiles: [TerminalProfile]
     let catalog: ThemeCatalog?
     let imported: [ShellPalette]
+    let themeFavorites: Set<String>?
+    let themeOrigins: [String: ThemeOrigin]?
     let shelf: Bool
     let hosts: [SSHHost]?
 
@@ -25,6 +27,8 @@ struct TerminalLibrary: Codable {
         profiles = workspace.profiles
         catalog = workspace.catalog
         imported = workspace.imported
+        themeFavorites = workspace.themeFavorites
+        themeOrigins = workspace.themeOrigins
         hosts = workspace.availableHosts
         shelf = workspace.shelf ?? false
     }
@@ -40,6 +44,8 @@ struct TerminalLibrary: Codable {
         result.profiles = profiles
         result.catalog = catalog
         result.imported = imported
+        result.themeFavorites = themeFavorites
+        result.themeOrigins = themeOrigins
         result.shelf = shelf || shells.isEmpty
         guard result.validate(legacy: version == 1) else { throw CocoaError(.fileReadCorruptFile) }
         return result

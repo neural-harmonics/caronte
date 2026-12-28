@@ -1,4 +1,5 @@
 import NHDrawer
+import NHTerminalUI
 import NHUI
 import NHWindows
 import SwiftTerm
@@ -134,6 +135,59 @@ import TerminalKit
     try showSettings(.appearance, "appearance-light", 470, light: true)
     try showSettings(.hosts, "ssh-hosts", 470)
     try showSettings(.profiles, "profiles", 535)
+    if ProcessInfo.processInfo.environment["CARONTE_THEME_EXAMPLE"] == "1" {
+        // Only this opt-in capture reads the public example repository.
+        let url = "https://github.com/mbadolato/iTerm2-Color-Schemes"
+        var result: Result<ThemeCatalog, Error>?
+        Task {
+            do { result = .success(try await ThemeCollection.connect(url).catalog("schemes")) }
+            catch { result = .failure(error) }
+        }
+        while result == nil { pump(0.05) }
+        let catalog = try result!.get()
+        print("Fetched", catalog.entries.count, "themes")
+        try workspace.configure(catalog, replacing: nil)
+        for name in ["Dracula", "Nord", "Solarized Dark"] {
+            guard let theme = catalog.entries[name]?.palette else { continue }
+            try workspace.install(theme, from: catalog.source)
+            try workspace.favorite(name)
+        }
+        try showSettings(.themes, "color-themes", 640)
+        defaults.set("Light", forKey: "appearance")
+        let compact = host(SettingsContent {}, 660, 470, light: true)
+        try capture(compact, "themes-compact")
+        compact.close()
+        defaults.set("Dark", forKey: "appearance")
+        workspace.showSettings(providers, page: .themes)
+        let panel = workspace.settingsWindow!
+        func views(_ root: NSView) -> [NSView] { [root] + root.subviews.flatMap(views) }
+        func click(_ window: NSWindow, _ identifier: String) throws {
+            try wait { views(window.contentView!).contains { $0.identifier?.rawValue == identifier } }
+            let target = views(window.contentView!).first { $0.identifier?.rawValue == identifier }!
+            let point = target.convert(NSPoint(x: target.bounds.midX, y: target.bounds.midY), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+            }
+            pump()
+        }
+        try click(panel, "theme-repository")
+        try wait { panel.attachedSheet != nil }
+        let sheet = panel.attachedSheet!
+        try click(sheet, "connect-theme-repository")
+        let deadline = Date().addingTimeInterval(90)
+        while !views(sheet.contentView!).contains(where: { $0.identifier?.rawValue == "choose-theme-folder" }) {
+            guard Date() < deadline else { throw RemoteFailure("Theme folder picker unavailable") }
+            pump(0.05)
+        }
+        try capture(sheet, "theme-repository")
+        try click(sheet, "cancel-theme-repository")
+        try wait { panel.attachedSheet == nil }
+        precondition(workspace.catalog == catalog)
+        panel.performClose(nil)
+        workspace.settingsPage = .appearance
+    }
     let editor = host(TerminalEditor(workspace: workspace,
         initial: Shell(name: "Beacon", folder: "~/Projects/Beacon", executable: "/bin/zsh")), 1080, 850)
     try capture(editor, "new-terminal")

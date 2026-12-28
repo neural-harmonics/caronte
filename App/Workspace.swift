@@ -146,7 +146,10 @@ struct SavedWorkspace: Codable {
     ]
     var catalog: ThemeCatalog?
     var imported: [ShellPalette] = []
-    var palettes: [ShellPalette] { [.midnight, .evergreen, .paper] + imported }
+    // Older libraries cannot distinguish a local import from a repository install.
+    var themeFavorites: Set<String>?
+    var themeOrigins: [String: ThemeOrigin]?
+    var palettes: [ShellPalette] { NHThemeLibrary.builtIns + imported }
     init() {
         let first = Shell()
         shells = [first.id: first]
@@ -790,5 +793,36 @@ extension PaneRuntime {
     var canStartInBackground: Bool {
         !link.hasControl && (task == nil || link.status == "Error" || link.status == "Disconnected"
             || link.status.hasPrefix("Finished"))
+    }
+}
+
+extension Workspace: NHThemeStore {
+    var themePreviewProject: String { "Caronte" }
+    var profiles: [TerminalProfile] { saved.profiles }
+    var themeLibrary: NHThemeLibrary {
+        NHThemeLibrary(installed: saved.imported, catalog: saved.catalog,
+            favorites: saved.themeFavorites ?? [], origins: saved.themeOrigins ?? [:])
+    }
+
+    func editThemes(_ change: (inout NHThemeLibrary) throws -> Void) throws {
+        var library = themeLibrary
+        try change(&library)
+        guard library != themeLibrary else { return }
+        var next = saved
+        next.imported = library.installed
+        next.catalog = library.catalog
+        next.themeFavorites = library.favorites
+        next.themeOrigins = library.origins
+        try publish(next)
+    }
+
+    func applyTheme(_ name: String, to profile: TerminalProfile) throws {
+        var next = saved
+        guard let index = next.profiles.firstIndex(of: profile),
+            next.palettes.contains(where: { $0.id == name }) else {
+            throw RemoteFailure("The profile or theme changed. Select it again.")
+        }
+        next.profiles[index].theme = name
+        try publish(next)
     }
 }

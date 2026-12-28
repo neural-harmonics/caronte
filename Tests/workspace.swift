@@ -79,6 +79,7 @@ import TerminalKit
     // The cross-app test keeps Virgy's approval panel open. Exercise editor
     // key-window and resize gestures in the standalone desktop run only.
     if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
+        try exerciseThemes(workspace, first, wait: wait)
         workspace.editTerminal(workspace.saved.shells[first]!)
         let editor = workspace.editorWindow!
         wait("visible editor") { editor.isVisible && editor.contentView?.window === editor }
@@ -753,6 +754,100 @@ import TerminalKit
     }
     try result!.get()
     precondition(workspace.endingTerminals.isEmpty)
+}
+
+@MainActor func exerciseThemes(_ workspace: Workspace, _ id: UUID, wait: (String, () -> Bool) -> Void) throws {
+    let original = workspace.saved
+    let runtime = workspace.runtimes[id]!
+    let shell = runtime.view!
+    let token = original.shells[id]!.terminalRecord!.secret
+    let folder = "ports/schemes"
+    func collection(_ revision: String, _ color: Int) -> ThemeCatalog {
+        var ocean = ShellPalette.paper
+        ocean.id = "Ocean"
+        ocean.background = color
+        var legacy = ShellPalette.evergreen
+        legacy.id = "Legacy"
+        let source = ThemeSource(repository: "https://themes.invalid/git", folder: folder, revision: revision)
+        return ThemeCatalog(source: source, entries: [
+            "Ocean": .init(path: folder + "/Ocean.itermcolors", palette: ocean),
+            "Legacy": .init(path: folder + "/Legacy.itermcolors", palette: legacy)
+        ], skipped: 0)
+    }
+    let first = collection("one", 0x112233)
+    let second = collection("two", 0x221144)
+    var legacy = ShellPalette.paper
+    legacy.id = "Legacy"
+    var oldLibrary = original
+    oldLibrary.imported = [legacy]
+    oldLibrary.catalog = first
+    try workspace.publish(oldLibrary)
+    // Existing v2 libraries have no favorite or origin keys.
+    let old = Workspace()
+    precondition(!old.loadFailed && old.themeLibrary.installed == [legacy] && old.themeLibrary.origins.isEmpty)
+    let ocean = first.entries["Ocean"]!.palette
+    try workspace.install(ocean, from: first.source)
+    try workspace.favorite(ocean.id)
+    try workspace.applyTheme(ocean.id, to: workspace.profiles[0])
+    wait("profile palette") { shell.paneStyle?.palette == ocean }
+    let profile = shell.paneStyle!.profile
+    let count = try workspace.configure(second, replacing: first.source, refresh: true)
+    wait("refreshed palette") { shell.paneStyle?.palette == second.entries["Ocean"]!.palette }
+    precondition(count == 1 && shell.paneStyle?.profile == profile && workspace.themes.contains(legacy))
+    precondition(runtime.view === shell && runtime.link.hasControl && original.shells[id]?.terminalRecord?.secret == token)
+    let reopened = Workspace()
+    precondition(reopened.themeLibrary == workspace.themeLibrary && reopened.favorites == ["Ocean"])
+    precondition(reopened.themeLibrary.origins["Ocean"]?.path == folder + "/Ocean.itermcolors")
+    precondition(reopened.themeLibrary.origins["Legacy"] == nil)
+    func views(_ root: NSView) -> [NSView] { [root] + root.subviews.flatMap(views) }
+    func click(_ window: NSWindow, _ identifier: String) {
+        func marker() -> NSView? { views(window.contentView!).first { $0.identifier?.rawValue == identifier } }
+        wait(identifier) { marker() != nil }
+        let target = marker()!
+        target.scrollToVisible(target.bounds)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+        let point = target.convert(NSPoint(x: target.bounds.midX, y: target.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+        }
+    }
+    try workspace.applyTheme(legacy.id, to: workspace.profiles[0])
+    workspace.showSettings(Providers(), page: .themes)
+    let panel = workspace.settingsWindow!
+    for accept in [false, true] {
+        click(panel, "link-theme")
+        wait("link preview") { panel.attachedSheet != nil }
+        precondition(workspace.themes.contains(legacy))
+        click(panel.attachedSheet!, accept ? "confirm-theme-link" : "cancel-theme-link")
+        wait("dismiss link preview") { panel.attachedSheet == nil }
+        precondition((workspace.themeLibrary.origins["Legacy"] != nil) == accept)
+    }
+    let linked = second.entries["Legacy"]!.palette
+    wait("link applied to running pane") { shell.paneStyle?.palette == linked }
+    precondition(Workspace().themeLibrary.origins["Legacy"]?.path == folder + "/Legacy.itermcolors")
+    func checkPicker(_ window: NSWindow) {
+        click(window, "browse-terminal-themes")
+        wait("editor theme browser") { window.attachedSheet != nil }
+        let sheet = window.attachedSheet!
+        click(sheet, "cancel-terminal-theme")
+        precondition(!views(sheet.contentView!).contains { $0.identifier?.rawValue == "theme-repository" })
+        wait("dismiss editor theme browser") { window.attachedSheet == nil }
+    }
+    workspace.settingsPage = .profiles
+    checkPicker(panel)
+    panel.performClose(nil)
+    workspace.editTerminal(workspace.saved.shells[id]!)
+    checkPicker(workspace.editorWindow!)
+    workspace.editorWindow?.performClose(nil)
+    wait("dismiss editor") { workspace.editorWindow == nil }
+    print("PASS explicit theme link preview, cancel, confirm and independent editor pickers")
+    try workspace.configure(nil, replacing: second.source)
+    precondition(workspace.catalog == nil && workspace.favorites.contains(ocean.id) && workspace.themes.contains(linked))
+    try workspace.publish(original)
+    wait("restore palette") { shell.paneStyle?.palette == .midnight }
+    print("PASS legacy palette protection, offline origins and favorites, live refresh with the same shell")
 }
 
 @MainActor func sshStart(home: String, wait: (String, () -> Bool) -> Void) throws {

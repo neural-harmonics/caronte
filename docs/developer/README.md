@@ -57,6 +57,8 @@ sh Tests/workspace.sh docs
 
 The capture fixture opens native views in a temporary workspace and writes PNG files to `build/documentation/`. Set `CARONTE_DOCS` to choose another output directory. The fixture uses a fictional Beacon project, example SSH destinations, sample terminal output and a scripted approval request. It runs local shells without contacting a real SSH host or AI provider.
 
+To include the Git example, run `CARONTE_THEME_EXAMPLE=1 sh Tests/workspace.sh docs`. This opt-in run connects to the public iTerm2 Color Schemes repository in the disposable workspace. It captures the theme browser, compact layout and folder selection sheet. Available themes and counts depend on the repository revision.
+
 Review the captures at full size, especially pane boundaries, text, the popup menu and the absence of personal information. Copy the reviewed images into `docs/images/` with their existing names. The separate `CARONTE_CAPTURE_DIR` variable on the regular desktop test records diagnostic views for layout checks.
 
 ## Reuse the guides on a website

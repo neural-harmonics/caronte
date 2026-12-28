@@ -46,7 +46,9 @@ Press **⌘I** to open Terminal Agent in the current pane. Ask Claude or Codex t
 
 ## Make different environments easy to recognize
 
-Give monitoring panes a distinct color theme, set a larger font for a presentation, or change one terminal without changing the shared profile. Import iTerm colors or save a theme collection from a public Git repository for offline use. The drawer has its own themes, materials, light and dark modes, row sizes and per-display layouts.
+Give monitoring panes a distinct color theme, set a larger font for a presentation, or change one terminal without changing the shared profile. Import an iTerm color file or connect a public Git repository. Choose a folder, preview its themes offline and install just the ones you like. Star favorites and use **Refresh** to update linked colors in running panes. The drawer has its own themes, materials, light and dark modes, row sizes and per-display layouts.
+
+![Caronte’s theme browser with installed themes, starred favorites, a terminal preview and the ANSI palette](docs/images/color-themes.png)
 
 [Profiles and themes](docs/profiles-and-themes/README.md) · [Settings](docs/settings/README.md) · [Troubleshooting and recovery](docs/troubleshooting/README.md)
 

@@ -18,9 +18,13 @@ Press **⌘,** or choose **Settings…** from the menu bar icon. Select a tab ac
 
 - **Defaults** controls tracking and long-command notifications for new local terminals. **Show command blocks** sets the global display preference.
 - **Profiles** manages terminal fonts, colors, cursor, scrollback and command blocks. Start with a built-in profile or duplicate one before experimenting.
-- **Color Themes** imports iTerm color files and browses public Git collections. [Learn how themes and overrides interact](../profiles-and-themes/README.md).
+- **Color Themes** manages the Git repository, folder and refresh. Search, star and install schemes here or use **Browse…** in a profile or terminal editor. [Learn how themes and overrides interact](../profiles-and-themes/README.md).
 
 To change only one saved terminal, use **Edit Terminal…** on its row or **Terminal Settings…** inside a pane. To change only one pane, use its **Profile** menu.
+
+At the minimum Settings width, the theme toolbar switches to icons. From left to right, they open Favorites, Import, Repository and Refresh.
+
+![Compact Color Themes settings in light mode with the four toolbar icons beside Search](../images/themes-compact.png)
 
 ## SSH Hosts
 

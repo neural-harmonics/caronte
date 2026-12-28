@@ -24,12 +24,42 @@ Caronte includes Development, Monitoring and Paper profiles. You must keep at le
 
 For example, choose Development for the terminal, enlarge its font and assign Monitoring explicitly to a log pane. The log pane keeps the Monitoring font. Returning it to **Use Terminal Default** picks up the larger font.
 
-## Import colors
+## Browse themes
 
-For a local file, open **Settings → Terminal → Color Themes**, select the target profile and choose **Import iTerm Colors…**. Select a compatible `.itermcolors` file.
+Open **Settings → Terminal → Color Themes**. Use the arrow keys to preview a theme against sample output. Drag the divider to give the list or preview more room. The strip below the preview shows the 16 normal and bright ANSI colors.
 
-For a collection, enter the public HTTPS Git repository URL and click **Connect**. Choose the **Folder** containing the themes. Filter the names and select a theme to see a preview. Review the revision and count of skipped files.
+![Caronte Color Themes with the Midnight preview, favorite stars, installed checkmarks and the saved schemes folder](../images/color-themes.png)
 
-Use **Save Collection** to keep the collection available offline, or **Discard Draft** to abandon it. Select the profile and theme and click **Use** for that pair. **Forget Repository** removes the saved repository collection and leaves installed themes available.
+A checkmark identifies an installed theme. A star adds a theme to **Favorites** even before you install it. Search and Favorites work together. Click **Install theme** to keep a palette on your Mac, then **Apply to profile…** to change a shared profile. Previewing a row leaves your terminals alone.
+
+To pick a theme while editing, click **Browse…** beside **Color theme** in Profiles or the terminal editor. Choose **Use Theme** or **Install & Use**. Changes to a profile take effect immediately. In a terminal editor, save the terminal to keep the override. **Use profile theme** restores inheritance. An installed theme stays available if you cancel the editor.
+
+## Connect a Git repository
+
+Caronte supports one public HTTPS repository at a time. Only **Color Themes** manages the repository. Caronte and Virgy keep separate collections and favorites.
+
+1. Click **Add repository…**. At the minimum window width, use the box icon.
+2. Enter a public Git clone URL. For example, use `https://github.com/mbadolato/iTerm2-Color-Schemes`. Leave the branch and folder out of the URL.
+3. Choose **Connect…**. Caronte reads the default branch and lists folders with valid `.itermcolors` files and their theme counts.
+4. Select **schemes** for this example. You can also choose a nested folder or **Repository root** when available. The catalog includes files directly inside the chosen folder.
+5. Click **Save**. The entire folder becomes available for offline browsing. Install individual themes as needed. **Cancel** leaves your saved collection unchanged.
+
+![The repository sheet after Connect, waiting for a folder selection before enabling Save](../images/theme-repository.png)
+
+If you already have a file on your Mac, choose **Import…** and select an `.itermcolors` file up to 1 MB. This installs the theme locally. Use **Apply to profile…** to assign it.
+
+## Refresh and link installed colors
+
+Click the circular **Refresh** arrow to download the latest version of the saved folder. Caronte reports how many installed themes changed and how many files it skipped. Linked palettes update in running panes when the repository URL and file path match. Your shells, zoom and profile assignments stay in place.
+
+Caronte preserves local imports and older themes whose source is unknown. If a file in the catalog has the same name, select the installed theme and choose **Link to repository…**. Review the file path and proposed colors, then choose **Link and update** to replace the palette everywhere it is used and follow future refreshes. **Cancel** keeps your colors. Built-in palettes are protected.
+
+Choose **Repository…** to inspect the saved URL and folder. Connect again to change either one. **Remove…** disconnects the collection and keeps installed themes and favorites.
+
+## If a refresh fails
+
+- A failed or cancelled download leaves the previous catalog available offline. Check that Git is installed and that the HTTPS URL works without credentials or redirects.
+- If the folder moved, reconnect and choose its new location. Missing or invalid files leave installed colors intact.
+- If a name is already in use, the installed palette takes precedence. To keep a separate local version, rename its file before importing.
 
 [Settings](../settings/README.md) · [Panes and windows](../panes-and-windows/README.md) · [All guides](../README.md)
