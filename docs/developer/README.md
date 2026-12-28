@@ -76,7 +76,9 @@ To include the Git example, run `CARONTE_THEME_EXAMPLE=1 sh Tests/workspace.sh d
 
 Review the captures at full size, especially pane boundaries, text, the popup menu and the absence of personal information. Copy the reviewed images into `docs/images/` with their existing names. The separate `CARONTE_CAPTURE_DIR` variable on the regular desktop test records diagnostic views for layout checks.
 
-## Tagged releases and updates
+## Continuous integration and tagged releases
+
+The [Caronte workflow](../../.github/workflows/release.yml) runs on pushes to `main`, pull requests and manual branch runs. It builds Debug, runs `Tests/run.sh` and compiles Release. Only a valid version tag push packages and uploads the app for publication.
 
 After pushing the app and lock, preview a tag from nh-deployment with `./nh tag caronte v1.0.0-beta.1 --push --dry-run`. Remove `--dry-run` only for an authorized release. A private checkout publishes a private arm64 ZIP and SHA256SUMS with updates disabled.
 

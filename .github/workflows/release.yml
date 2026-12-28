@@ -1,9 +1,11 @@
 # Standalone workflow. Refresh from nh-deployment with python3 -m scripts.app_workflows --write.
-name: Release Caronte for Mac
+name: Caronte for Mac
 run-name: "Caronte ${{ github.ref_name }} · Apple silicon"
 on:
   push:
     tags: ['v*']
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +17,7 @@ permissions:
 
 jobs:
   tag:
-    if: github.repository == 'neural-harmonics/caronte' && github.ref_type == 'tag' && !github.event.deleted
+    if: github.repository == 'neural-harmonics/caronte' && github.ref_type == 'tag' && !github.event.deleted && github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.parse.outputs.version }}
@@ -47,7 +49,7 @@ jobs:
     environment: source-read
     runs-on: ${{ vars.MACOS_RUNNER || 'macos-26' }}
     timeout-minutes: 60
-    steps:
+    steps: &macos_steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           path: caronte
@@ -80,13 +82,13 @@ jobs:
             git -C "$repo" checkout -q --detach FETCH_HEAD
             test "$(git -C "$repo" rev-parse HEAD)" = "$sha"
           done
-      - name: Verify build inputs and run tests
+      - name: Verify build inputs and build Debug
         id: verify
         shell: bash
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          if [[ "$PUBLIC_REPO" == true ]]; then test -n "$PUBLIC_KEY"; fi
+          if [[ "$GITHUB_REF_TYPE" == tag && "$PUBLIC_REPO" == true ]]; then test -n "$PUBLIC_KEY"; fi
           test "$(git -C caronte rev-parse HEAD)" = "$GITHUB_SHA"
           xcodebuild -version
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
@@ -126,7 +128,21 @@ jobs:
           PY
           args+=(-skipPackagePluginValidation)
           xcodebuild "${args[@]}" -configuration Debug build
-          sh Tests/run.sh
+      - name: Test SSH, desktop UI and signed updates
+        working-directory: caronte
+        shell: bash
+        run: sh Tests/run.sh
+      - name: Build the Apple silicon app
+        working-directory: caronte
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            VERSION=$(plutil -extract CFBundleShortVersionString raw build/Build/Products/Debug/Caronte.app/Contents/Info.plist)
+          fi
+          args=(-project CaronteApp.xcodeproj -scheme CaronteApp -derivedDataPath "$PWD/build"
+                -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile
+                -skipPackagePluginValidation)
           xcodebuild "${args[@]}" -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGN_IDENTITY=- MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="$PUBLIC_KEY" build
           for repo in caronte agent-providers terminal-kit nh-ui; do
@@ -134,6 +150,7 @@ jobs:
           done
       - name: Check embedded components and package Caronte
         id: package
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         shell: bash
         run: |
           set -euo pipefail
@@ -159,6 +176,7 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
           name: ${{ steps.package.outputs.name }}-attempt-${{ github.run_attempt }}
           path: artifacts/
@@ -168,8 +186,20 @@ jobs:
     outputs:
       artifact: ${{ steps.package.outputs.name }}-attempt-${{ github.run_attempt }}
 
+  ci:
+    if: >-
+      github.repository == 'neural-harmonics/caronte' && github.event.repository.private == false &&
+      !github.event.deleted && (github.event_name == 'pull_request' || github.ref_type == 'branch')
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      PUBLIC_REPO: 'true'
+      PUBLIC_KEY: ''
+    steps: *macos_steps
+
   release:
     needs: [tag, binary]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -216,7 +246,7 @@ jobs:
 
   dispatch:
     needs: release
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     environment: release-dispatch
     permissions: {}
