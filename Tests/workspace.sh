@@ -9,7 +9,6 @@ trap 'rm -rf "$work"' EXIT
 for name in TerminalDaemon TerminalTools; do ln -s "$mac/$name" "$work/$name"; done
 ln -s "$products/SwiftTerm_SwiftTerm.bundle" "$work/SwiftTerm_SwiftTerm.bundle"
 ln -s "$products/NeuralHarmonicsUI_NHContentUI.bundle" "$work/NeuralHarmonicsUI_NHContentUI.bundle"
-cmark="$PWD/build/SourcePackages/checkouts/swift-cmark"
 source=Tests/workspace.swift
 if [ "${1:-}" = docs ]; then
     [ "$#" -eq 1 ] || exit 64
@@ -19,7 +18,33 @@ if [ "${1:-}" = docs ]; then
 else
     unset CARONTE_DOCS
 fi
-xcrun swiftc -F "$products" -Xlinker -rpath -Xlinker "$mac/../Frameworks" -I "$products" -Xcc "-I$cmark/src/include" -Xcc "-fmodule-map-file=$cmark/src/include/module.modulemap" -Xcc "-fmodule-map-file=$cmark/extensions/include/module.modulemap" -Xlinker -rpath -Xlinker "$mac" "$mac/Caronte.debug.dylib" "$source" -o "$work/test"
+sh Tests/compile.sh "$PWD/build" "$source" "$work/test"
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$source" = Tests/workspace.swift ]; then
+    # LaunchServices gives the UI fixture a foreground application identity.
+    bundle="$work/WorkspaceTests.app"
+    bin="$bundle/Contents/MacOS"
+    mkdir -p "$bin" "$work/focus"
+    cp "$work/test" "$bin/test"
+    for name in TerminalDaemon TerminalTools SwiftTerm_SwiftTerm.bundle NeuralHarmonicsUI_NHContentUI.bundle; do
+        ln -s "$work/$name" "$bin/$name"
+    done
+    cat > "$bundle/Contents/Info.plist" <<EOF
+<plist version="1.0"><dict>
+    <key>CFBundleIdentifier</key><string>org.neuralharmonics.Caronte.WorkspaceTests.$(uuidgen)</string>
+    <key>CFBundleExecutable</key><string>test</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>
+EOF
+    open -nW --stdout "$work/stdout" --stderr "$work/stderr" \
+        --env GITHUB_ACTIONS=true --env "HOME=$work/focus" \
+        --env "CFFIXED_USER_HOME=$work/focus" --env "ZDOTDIR=$work/focus" \
+        "$bundle" --args "$work/focus" -mode System --focus-only
+    cat "$work/stdout"
+    cat "$work/stderr" >&2
+    # open -W reports the launch status, so require the fixture's completion marker.
+    grep -Fxq 'PASS pinned foreground and keyboard focus' "$work/stdout"
+    grep -Fxq 'PASS foreground fixture complete' "$work/stdout"
+fi
 case "${1:-}" in
     Claude|Codex)
         export SWIFTTERM_LIVE_PROVIDER="$1"

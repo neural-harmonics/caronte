@@ -30,15 +30,30 @@ The project uses the Swift package versions in `CaronteApp.xcodeproj/project.xcw
 Build Debug first. Leave the Mac’s graphical session available for the desktop checks. Use Python 3 and the system OpenSSH tools.
 
 ```sh
-python3 -B Tests/direct_ssh.py
-sh Tests/workspace.sh
+sh Tests/run.sh
 ```
 
 - The loopback fixture uses temporary keys and a local SSH server to check a real login with no remote command. It also checks bundle contents and rejection of legacy helper requests.
-- The desktop fixture uses the Debug app module, a temporary home, the bundled daemon and scripted providers. It covers library migration and recovery, drawer previews, splits, shortcuts, profile persistence, window sizing, agent permissions, shell lifetime and shutdown. Check the log for focus-related skips when the fixture is inactive.
+- The desktop fixture uses the Debug app module, a temporary home, the bundled daemon and scripted providers. It covers library migration and recovery, drawer previews, splits, shortcuts, profile persistence, window sizing, agent permissions, shell lifetime and shutdown. GitHub Actions launches the fixture as a foreground app and requires the keyboard-focus checks. Local runs report a skip when the fixture is inactive.
+- The automated update fixture runs `python3 -B Tests/local_update.py --check` to install a signed update on loopback, verify the installed app and confirm its relaunch.
 - The desktop SSH check uses a simulated password prompt in a real local pseudo-terminal. It checks **Start**, duplicate prevention, **Open** on the same session, unavailable hosts and retry after exit. This check needs no real account.
 
 With a sibling Virgy Debug build, `python3 -B ../virgy/Tests/terminal_approval_isolation.py` exercises simultaneous decisions in two apps. The fixtures exchange proposal IDs through a temporary directory. Approving one pane must leave the other untouched.
+
+### Test a local update
+
+On Apple silicon, run these commands from the Caronte checkout to prepare a disposable Debug installation.
+
+```sh
+../nh-deployment/nh build caronte
+python3 Tests/local_update.py ../nh-deployment/.build/caronte
+```
+
+The script starts a loopback HTTP server on a free port. It creates two ad hoc signed app copies and signs the appcast and ZIP with a temporary Sparkle key. The test copy uses a separate bundle identifier and stores its workspace beside the app.
+
+Run the printed `open -n` command in a second terminal. In **Settings → Updates**, check the prefilled URL and click **Check for Updates…**. Choose **Install Update** and **Install and Relaunch**. Confirm that Settings shows version 1.0.2 (2). Quit the test copy before pressing Control-C in the server terminal to remove the temporary directory.
+
+For your own feed, set `SPARKLE_PUBLIC_KEY` when building Debug and enter the HTTP URL of a signed `appcast.xml` on `127.0.0.1` or `localhost`. Sign the archive with the matching key and use the app's bundle identifier in the feed. Debug checks run on demand. Release builds use the Stable and Beta feeds.
 
 ### Optional live provider checks
 

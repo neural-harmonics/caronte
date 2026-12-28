@@ -81,7 +81,12 @@ extension Shell: ShellConfiguration {
     }
 
     var recordDirectory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #if DEBUG
+        if Bundle.main.bundleIdentifier?.hasPrefix("org.neuralharmonics.Caronte.UpdateTest.") == true {
+            return Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Sessions")
+        }
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Neural Harmonics/SwiftTerm/Sessions")
     }
     var remoteHost: RemoteHost? { nil }

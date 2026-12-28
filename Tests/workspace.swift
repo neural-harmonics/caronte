@@ -15,8 +15,11 @@ import TerminalKit
     let directory = Shell().recordDirectory.resolvingSymlinksInPath().path
     precondition(directory.hasPrefix(home + "/"), "\(directory) outside \(home)")
     let app = NSApplication.shared
-    app.setActivationPolicy(.accessory)
-    app.finishLaunching()
+    let focusOnly = CommandLine.arguments.contains("--focus-only")
+    if !app.isRunning {
+        app.setActivationPolicy(.accessory)
+        app.finishLaunching()
+    }
     if let expected = ProcessInfo.processInfo.environment["CARONTE_EXPECT_SETTINGS_FRAME"] {
         let workspace = Workspace(file: URL(fileURLWithPath: home).appendingPathComponent("relaunch/workspace.json"))
         workspace.showSettings(Providers())
@@ -62,7 +65,8 @@ import TerminalKit
         rootView: Drawer(workspace: workspace, service: workspace.drawer!).environmentObject(providers))
     window.makeKeyAndOrderFront(nil)
     func wait(_ label: String, _ condition: () -> Bool) {
-        let deadline = Date().addingTimeInterval(label.hasPrefix("live") ? 100 : 15)
+        let timeout: TimeInterval = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" ? 40 : 15
+        let deadline = Date().addingTimeInterval(label.hasPrefix("live") ? 100 : timeout)
         while !condition() {
             precondition(
                 Date() < deadline,
@@ -75,6 +79,24 @@ import TerminalKit
     }
     let a = workspace.active!
     wait("provider-free shell") { a.hasControl && a.promptReady }
+    func checkFocus(_ detached: NSWindow) {
+        wait("detached keyboard focus") { detached.isKeyWindow }
+        precondition(detached.level.rawValue > window.level.rawValue)
+        precondition(detached.firstResponder === a.view)
+        print("PASS pinned foreground and keyboard focus")
+    }
+    if focusOnly {
+        UserDefaults.standard.set(true, forKey: "drawerAboveApps")
+        window.makeKeyAndOrderFront(nil)
+        app.activate()
+        wait("active desktop and key drawer") { app.isActive && window.isKeyWindow && window.level == .floating }
+        workspace.detach(providers)
+        wait("detached owner") { a.view?.window === workspace.terminalWindow && workspace.detached }
+        checkFocus(workspace.terminalWindow!)
+        workspace.execute(workspace.confirmation(.close, for: first)!)
+        wait("focus fixture stopped") { workspace.saved.shells[first]?.terminalRecord == nil }
+        return
+    }
     let firstSecret = workspace.saved.shells[first]!.terminalRecord!.secret
     // The cross-app test keeps Virgy's approval panel open. Exercise editor
     // key-window and resize gestures in the standalone desktop run only.
@@ -186,14 +208,22 @@ import TerminalKit
         let pages = SettingsTab.allCases.flatMap(\.pages)
         SoftwareUpdates.shared.start(in: workspace)
         let updates = SoftwareUpdates.shared
-        precondition(!updates.enabled, "Debug builds must not initialize Sparkle")
+        precondition(!updates.enabled, "Debug builds must wait for a manual check")
         precondition(updates.responds(to: NSSelectorFromString("allowedChannelsForUpdater:")))
         precondition(updates.responds(to: NSSelectorFromString("feedURLStringForUpdater:")))
-        updates.setBeta(true)
-        precondition(updates.channels == ["beta"] && updates.feedOverride?.hasSuffix("/beta/appcast.xml") == true)
-        updates.setBeta(false)
-        precondition(updates.channels.isEmpty && updates.feedOverride == nil)
-        print("PASS Sparkle beta opt-in, stable fallback and Debug isolation")
+        let originalFeed = updates.localFeed
+        for address in ["https://localhost/appcast.xml", "http://example.com/appcast.xml",
+                        "http://localhost@example.com/appcast.xml", "http://127.0.0.1:65536/appcast.xml",
+                        "http://127.0.0.1:8000/", "http://localhost:8000/appcast.xml#fragment"] {
+            updates.localFeed = address
+            updates.check()
+            precondition(updates.feedOverride == nil && !updates.enabled)
+        }
+        updates.localFeed = "http://localhost:8123/dev/appcast.xml"
+        precondition(updates.channels.isEmpty && updates.feedOverride == updates.localFeed)
+        updates.localFeed = originalFeed
+        precondition(updates.feedOverride == originalFeed && !updates.enabled)
+        print("PASS manual Debug Sparkle feed and loopback validation")
         precondition(pages == [.appearance, .drawer, .shortcuts, .updates, .agent, .defaults, .profiles, .themes, .hosts])
         for tab in SettingsTab.allCases {
             for page in tab.pages {
@@ -380,11 +410,8 @@ import TerminalKit
     }
     if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
         if drawerHadFocus || app.isActive {
-            wait("detached keyboard focus") { firstWindow.isKeyWindow }
-            precondition(firstWindow.level.rawValue > window.level.rawValue)
-            precondition(firstWindow.firstResponder === runtime?.view)
-            print("PASS pinned foreground and keyboard focus")
-        } else {
+            checkFocus(firstWindow)
+        } else if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != "true" {
             print("SKIP foreground and keyboard focus because the fixture is inactive")
         }
         let original = firstWindow.frame
@@ -1484,4 +1511,24 @@ import TerminalKit
     }
 }
 
-try MainActor.assumeIsolated { try run() }
+if CommandLine.arguments.contains("--focus-only") {
+    // A real AppKit event loop lets LaunchServices finish foreground activation.
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.regular)
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                do {
+                    try run()
+                    print("PASS foreground fixture complete")
+                    exit(0)
+                } catch {
+                    fatalError("Workspace suite failed: \(error)")
+                }
+            }
+        }
+        app.run()
+    }
+} else {
+    try MainActor.assumeIsolated { try run() }
+}

@@ -126,8 +126,7 @@ jobs:
           PY
           args+=(-skipPackagePluginValidation)
           xcodebuild "${args[@]}" -configuration Debug build
-          python3 -B Tests/direct_ssh.py
-          sh Tests/workspace.sh
+          sh Tests/run.sh
           xcodebuild "${args[@]}" -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGN_IDENTITY=- MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="$PUBLIC_KEY" build
           for repo in caronte agent-providers terminal-kit nh-ui; do
