@@ -47,7 +47,7 @@ jobs:
       PUBLIC_KEY: ${{ !github.event.repository.private && vars.CARONTE_SPARKLE_PUBLIC_KEY || '' }}
       PUBLIC_REPO: ${{ !github.event.repository.private }}
     environment: source-read
-    runs-on: ${{ vars.MACOS_RUNNER || 'macos-26' }}
+    runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 60
     steps: &macos_steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -190,7 +190,7 @@ jobs:
     if: >-
       github.repository == 'neural-harmonics/caronte' && github.event.repository.private == false &&
       !github.event.deleted && (github.event_name == 'pull_request' || github.ref_type == 'branch')
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       PUBLIC_REPO: 'true'
