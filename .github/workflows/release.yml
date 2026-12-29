@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -281,7 +281,7 @@ jobs:
   pr-result:
     name: NH caronte build and test
     needs: ci
-    if: always() && github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !cancelled()
     runs-on: self-hosted
     steps:
       - run: test "${{ needs.ci.result }}" = success
