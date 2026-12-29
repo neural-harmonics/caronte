@@ -9,7 +9,7 @@ A **profile** combines terminal colors, font, cursor, scrollback and command-blo
 1. Open **Settings → Terminal → Profiles**. Start with **Monitoring**, or choose **Duplicate** to experiment on a copy. **New Profile** creates a separate profile.
 2. Name the profile. Select a color theme, monospaced font and point size. Choose a block, bar or underline cursor, blinking behavior and a scrollback limit.
 3. Set **Command blocks** to **Global** to follow Defaults, or choose **On** or **Off**. Showing blocks still requires [command tracking](../command-tracking/README.md).
-4. Select the profile from a pane header. Use **Edit Current Profile…** to change it everywhere it is used. **Manage Profiles…** opens the profile list.
+4. Select the profile from the palette menu in the terminal toolbar or a split pane’s caption. Use **Edit Current Profile…** to change it everywhere it is used. **Manage Profiles…** opens the profile list.
 
 Caronte includes Development, Monitoring and Paper profiles. You must keep at least one profile. Before removing a profile, change any terminal or pane assigned to it.
 

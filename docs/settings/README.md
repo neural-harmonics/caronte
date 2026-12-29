@@ -1,6 +1,6 @@
 # Settings
 
-Press **⌘,** or choose **Settings…** from the menu bar icon. Select a tab across the top and a section in the sidebar. Choose **Done** when finished.
+Press **⌘,** or choose **Settings…** from the menu bar icon. Select a tab across the top and a section in the sidebar. Use the title bar to minimize, expand or restore the window. Click **×** or press **Escape** to close Settings.
 
 ![Settings in light mode with Application selected and Appearance, Drawer and Shortcuts in the sidebar](../images/appearance-light.png)
 

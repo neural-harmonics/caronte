@@ -4,6 +4,8 @@ One saved terminal can hold several independent shells. The drawer lists the ter
 
 ![Beacon with a development shell, a monitoring pane and a service check sharing one window](../images/workspace.png)
 
+The toolbar below the drawer tabs moves into the title bar when you detach a terminal. Split, Find and Terminal Agent act on the focused pane. In a split layout, the accent line marks that pane and each caption has its own profile and **…** menus.
+
 ## Build a three-pane layout
 
 1. Press **⌘D** to split the first pane to the right.
@@ -22,7 +24,7 @@ Right-click in the pane you want to change. Choose **Maximize Pane** to give it 
 - **Split Pane** offers direction and profile choices.
 - **Profile** changes this pane. **Terminal Settings…** edits the whole saved terminal.
 - **Find…** searches the current pane. **Explain Selection** appears when text is selected. Otherwise use **Explain Screen**.
-- The pane header’s **…** menu also offers **Explain Last Command** when a tracked result exists. **Restart Shell** ends work in that pane and starts a new shell.
+- The **…** menu also offers **Explain Last Command** when a tracked result exists. **Restart Shell** ends work in that pane and starts a new shell.
 
 ## Move the whole terminal
 
@@ -30,6 +32,6 @@ Click **Detach** at the right end of the toolbar below the tabs, or use the draw
 
 ![A detached terminal with Dock in the upper left and split, search and agent controls in the title bar](../images/detached.png)
 
-Use the window’s close button to preserve the shells. The **×** in a pane header, **Close Pane**, **⌘W** and **⇧⌘W** end the targeted pane. Caronte asks for confirmation when work is active or its state is uncertain. On exit, focus moves to a surviving pane. After the last shell exits, reopening starts one fresh pane.
+Use the window’s close button to preserve the shells. To end one shell, choose **… → Close Pane** or press **⌘W** or **⇧⌘W** in that pane. Caronte asks for confirmation when work is active or its state is uncertain. On exit, focus moves to a surviving pane. After the last shell exits, reopening starts one fresh pane.
 
 [Session management](../sessions/README.md) · [Keyboard shortcuts](../shortcuts/README.md) · [All guides](../README.md)
