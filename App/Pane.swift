@@ -98,14 +98,17 @@ struct Pane: View {
                 }.disabled(owner?.tree.terminals.count == 1)
                 Button("Close Pane", role: .destructive) { workspace.closePane(id) }
             } label: {
-                NHToolbarIcon("ellipsis")
+                Image(systemName: "ellipsis")
+                    .font(.system(size: appearance.dragBar == .mini ? 12 : 14, weight: .medium))
+                    .frame(width: 32, height: 26)
+                    .contentShape(Rectangle())
             }.menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel("Pane actions").help("Pane actions")
             NHToolbarButton(title: "Close Pane", symbol: "rectangle.badge.xmark") { workspace.closePane(id) }
         }
         .font(.callout).menuStyle(.borderlessButton).padding(.horizontal, 10)
         .modifier(NHBarHeight(embedded: true))
-        .nhBarSurface()
+        .background(NHMaterialSurface(shape: Rectangle()))
         .overlay {
             if selected && !maximized && (owner?.tree.terminals.count ?? 0) > 1 {
                 Rectangle().fill(.primary.opacity(0.08)).allowsHitTesting(false)

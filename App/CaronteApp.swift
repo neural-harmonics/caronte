@@ -1,5 +1,6 @@
 import NHDrawer
 import NHTerminalUI
+import NHUI
 import NHWindows
 import SwiftUI
 import TerminalKit
@@ -136,7 +137,7 @@ struct WorkspaceView: View {
                         }
                         .padding(.horizontal, 12)
                         .modifier(NHBarHeight(embedded: true))
-                        .nhBarSurface()
+                        .background(NHMaterialSurface(shape: Rectangle()))
                     }
                     branch(workspace.maximized[layout.id].map(TerminalTree.pane) ?? layout.tree)
                 }
@@ -213,7 +214,7 @@ struct TerminalControls: View {
             NHToolbarButton(title: "Split Down", symbol: "rectangle.split.1x2") {
                 workspace.split(beside: layout.focus, right: false)
             }
-            NHToolbarDivider()
+            Divider().frame(height: 18).allowsHitTesting(false).accessibilityHidden(true)
             NHToolbarButton(title: "Find in this pane", symbol: "magnifyingglass") { workspace.runtimes[layout.focus]?.link.finder.open() }
             NHToolbarButton(title: "Toggle Terminal Agent", symbol: "sparkles") { workspace.runtimes[layout.focus]?.link.toggleAgent() }
         }
