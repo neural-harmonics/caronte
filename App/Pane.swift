@@ -1,5 +1,6 @@
 import NHTerminalUI
 import NHUI
+import NHWindows
 import SwiftUI
 import TerminalKit
 
@@ -55,7 +56,7 @@ struct Pane: View {
     }
 
     private var header: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 6) {
             Image(systemName: shell.remote == nil ? "terminal" : "network")
                 .help(shell.remote?.destination ?? "Local terminal")
             Text(link.activity.directory ?? shell.folder).lineLimit(1).truncationMode(.head)
@@ -69,7 +70,7 @@ struct Pane: View {
                     workspace.showSettings(providers, page: .profiles, profile: style.profile.id)
                 },
                 manage: { workspace.showSettings(providers, page: .profiles) }
-            ).frame(maxWidth: 115)
+            )
             Menu {
                 ForEach([true, false], id: \.self) { right in
                     NHPaneSplitMenu(
@@ -97,20 +98,20 @@ struct Pane: View {
                 }.disabled(owner?.tree.terminals.count == 1)
                 Button("Close Pane", role: .destructive) { workspace.closePane(id) }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                NHToolbarIcon("ellipsis")
             }.menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel("Pane actions").help("Pane actions")
-            Button { workspace.closePane(id) } label: {
-                Image(systemName: "xmark")
-            }.buttonStyle(.plain).help("Close Pane").accessibilityLabel("Close Pane")
+            NHToolbarButton(title: "Close Pane", symbol: "rectangle.badge.xmark") { workspace.closePane(id) }
         }
-        .font(.callout).menuStyle(.borderlessButton).padding(.horizontal, 10).frame(height: 32)
-        .background {
+        .font(.callout).menuStyle(.borderlessButton).padding(.horizontal, 10)
+        .modifier(NHBarHeight(embedded: true))
+        .nhBarSurface()
+        .overlay {
             if selected && !maximized && (owner?.tree.terminals.count ?? 0) > 1 {
-                Color.primary.opacity(0.08)
+                Rectangle().fill(.primary.opacity(0.08)).allowsHitTesting(false)
             }
         }
-        .background(.bar).contentShape(Rectangle()).onTapGesture { focus() }
+        .contentShape(Rectangle()).onTapGesture { focus() }
     }
 
     private func focus() {

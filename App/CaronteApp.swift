@@ -134,10 +134,9 @@ struct WorkspaceView: View {
                                 workspace.detach(providers)
                             }
                         }
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 12)
                         .modifier(NHBarHeight(embedded: true))
-                        .background(.bar)
-                        Divider()
+                        .nhBarSurface()
                     }
                     branch(workspace.maximized[layout.id].map(TerminalTree.pane) ?? layout.tree)
                 }
@@ -214,6 +213,7 @@ struct TerminalControls: View {
             NHToolbarButton(title: "Split Down", symbol: "rectangle.split.1x2") {
                 workspace.split(beside: layout.focus, right: false)
             }
+            NHToolbarDivider()
             NHToolbarButton(title: "Find in this pane", symbol: "magnifyingglass") { workspace.runtimes[layout.focus]?.link.finder.open() }
             NHToolbarButton(title: "Toggle Terminal Agent", symbol: "sparkles") { workspace.runtimes[layout.focus]?.link.toggleAgent() }
         }
