@@ -20,6 +20,10 @@ import TerminalKit
         app.setActivationPolicy(.accessory)
         app.finishLaunching()
     }
+    if CommandLine.arguments.contains("--quit-preview") {
+        try quitWithIdlePreview(home: home)
+        return
+    }
     if let expected = ProcessInfo.processInfo.environment["CARONTE_EXPECT_SETTINGS_FRAME"] {
         let workspace = Workspace(file: URL(fileURLWithPath: home).appendingPathComponent("relaunch/workspace.json"))
         workspace.showSettings(Providers())
@@ -1178,6 +1182,46 @@ import TerminalKit
     reopened.view!.send(txt: "exit\r")
     wait("fresh exit") { fresh.windows.isEmpty && shell.terminalRecord == nil }
     print("PASS reattach, directory inheritance, root exit, surviving pane, final exit and single fresh reopen")
+}
+
+@MainActor func quitWithIdlePreview(home: String) throws {
+    let workspace = Workspace(file: URL(fileURLWithPath: home).appendingPathComponent("workspace.json"))
+    let shells = ["Previewed", "Controlled", "Unopened"].map {
+        Shell(name: $0, folder: home, executable: "/bin/bash")
+    }
+    for shell in shells {
+        try workspace.saveShell(shell, original: nil, navigate: false)
+        workspace.saved.shelf = true
+        workspace.startInBackground(shell)
+    }
+    func wait(_ label: String, _ ready: () -> Bool) {
+        let deadline = Date().addingTimeInterval(15)
+        while !ready() {
+            precondition(Date() < deadline, label)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        }
+    }
+    wait("background shell control") { shells.allSatisfy { workspace.runtimes[$0.id]?.link.hasControl == true } }
+    workspace.replace(shells[2].id)
+    let requests = shells.map { workspace.confirmation(.close, for: $0.id)! }
+
+    // Mirror LivePanePreview's blocking socket read. Keep it subscribed until the daemon exits.
+    let preview = try TerminalClient(requests[0].record!, preview: true)
+    defer { preview.cancel() }
+    let subscribed = DispatchSemaphore(value: 0)
+    Task.detached {
+        guard (try? preview.receive()) != nil else { return }
+        subscribed.signal()
+        while (try? preview.receive()) != nil {}
+    }
+    wait("preview subscription") { subscribed.wait(timeout: .now()) == .success }
+    var answer: Bool?
+    let reply = CaronteDelegate().resolve(.alertSecondButtonReturn, workspace: workspace, requests: requests,
+        recover: { fatalError("Preview shutdown failed: \($0.details)") }) { answer = $0 }
+    precondition(reply == .terminateLater)
+    wait("quit with idle preview") { answer != nil }
+    precondition(answer == true && shells.allSatisfy { $0.terminalRecord == nil })
+    print("PASS End Sessions stops all three shells with an idle preview occupying the cooperative worker")
 }
 
 @MainActor func quitAfterRelaunch(home: String, wait: (String, () -> Bool) -> Void) throws {

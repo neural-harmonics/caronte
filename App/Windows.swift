@@ -84,6 +84,26 @@ import TerminalKit
 extension Workspace {
     var quitTargets: [Shell] { sessionTargets(in: nil) }
 
+    // An idle preview can occupy the last cooperative worker until its shell exits.
+    // Quit must be able to probe that shell before it can ask the daemon to exit.
+    private static let quitProbeQueue = DispatchQueue(label: "caronte.quit-probe", qos: .userInitiated)
+
+    private static func daemonIsRunning(_ record: TerminalRecord) async -> Bool {
+        await withCheckedContinuation { reply in
+            let probe = DispatchWorkItem {
+                do {
+                    let client = try TerminalClient(record, statusOnly: true)
+                    try client.setReadTimeout(seconds: 2)
+                    let state = try client.receive()
+                    reply.resume(returning: state.kind == "snapshot" && state.status == "Running")
+                } catch {
+                    reply.resume(returning: false)
+                }
+            }
+            quitProbeQueue.async(execute: probe)
+        }
+    }
+
     func sessionTargets(in terminal: UUID?) -> [Shell] {
         saved.layouts.filter { terminal == nil || $0.terminalID == terminal }
             .flatMap { $0.tree.terminals }.compactMap(saved.paneShell).filter { needsSessionCheck($0) }
@@ -132,15 +152,9 @@ extension Workspace {
         // A cached Running status alone does not prove the daemon still responds.
         for request in requests where ready[request.shell.id] != nil {
             guard let record = request.record else { continue }
-            let reachable = await Task.detached {
-                do {
-                    let client = try TerminalClient(record, statusOnly: true)
-                    try client.setReadTimeout(seconds: 2)
-                    let state = try client.receive()
-                    return state.kind == "snapshot" && state.status == "Running"
-                } catch { return false }
-            }.value
-            if !reachable { problems[request.shell.id] = "Session daemon unavailable." }
+            if !(await Self.daemonIsRunning(record)) {
+                problems[request.shell.id] = "Session daemon unavailable."
+            }
         }
 
         func verified(_ request: Confirmation) -> ShellConnection? {
