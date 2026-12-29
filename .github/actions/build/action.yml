@@ -38,14 +38,11 @@ runs:
           done
       - name: Verify build inputs and build Debug
         id: verify
-        env:
-          PUBLIC_REPO: ${{ !github.event.repository.private }}
-          PUBLIC_KEY: ${{ vars.CARONTE_SPARKLE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          if [[ "$GITHUB_REF_TYPE" == tag && "$PUBLIC_REPO" == true ]]; then test -n "$PUBLIC_KEY"; fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test -n "$PUBLIC_KEY"; fi
           test "$(git -C caronte rev-parse HEAD)" = "$GITHUB_SHA"
           xcodebuild -version
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
@@ -87,14 +84,10 @@ runs:
           xcodebuild "${args[@]}" -configuration Debug build
       - name: Test SSH, desktop UI and signed updates
         working-directory: caronte
-        env:
-          PUBLIC_KEY: ${{ vars.CARONTE_SPARKLE_PUBLIC_KEY }}
         shell: bash
         run: sh Tests/run.sh
       - name: Build the Apple silicon app
         working-directory: caronte
-        env:
-          PUBLIC_KEY: ${{ vars.CARONTE_SPARKLE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -105,15 +98,13 @@ runs:
                 -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile
                 -skipPackagePluginValidation)
           xcodebuild "${args[@]}" -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGN_IDENTITY=- MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="$PUBLIC_KEY" build
+            CODE_SIGN_IDENTITY=- MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="${PUBLIC_KEY:-}" build
           for repo in caronte agent-providers terminal-kit nh-ui; do
             test -z "$(git -C "../$repo" status --porcelain)"
           done
       - name: Check embedded components and package Caronte
         id: package
         if: github.event_name == 'push' && github.ref_type == 'tag'
-        env:
-          PUBLIC_KEY: ${{ vars.CARONTE_SPARKLE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
