@@ -265,3 +265,12 @@ jobs:
         run: |
           gh workflow run release.yml --repo neural-harmonics/nh-deployment --ref main \
             -f tag="$GITHUB_REF_NAME" -f run="$GITHUB_RUN_ID"
+
+
+  pr-result:
+    name: NH caronte build and test
+    needs: ci
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.ci.result }}" = success
