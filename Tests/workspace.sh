@@ -54,5 +54,12 @@ case "${1:-}" in
     *) exit 64 ;;
 esac
 export CFFIXED_USER_HOME="$work" ZDOTDIR="$work"
+if [ "$source" = Tests/workspace.swift ] && [ -z "${1:-}" ]; then
+    # Limit only the quit regression to one cooperative worker, in its own test home.
+    mkdir "$work/quit-preview"
+    LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 HOME="$work/quit-preview" \
+        CFFIXED_USER_HOME="$work/quit-preview" ZDOTDIR="$work/quit-preview" \
+        "$work/test" "$work/quit-preview" -mode System --quit-preview
+fi
 # NHUI falls back to the system scheme. Ignore any legacy "mode" stored by older test binaries.
 "$work/test" "$work" -mode System
