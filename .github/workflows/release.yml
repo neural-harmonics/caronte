@@ -1,4 +1,4 @@
-# Standalone workflow. Refresh from nh-deployment with python3 -m scripts.app_workflows --write.
+# Generated workflow. Refresh from nh-deployment with python3 -m scripts.app_workflows --write.
 name: Caronte for Mac
 run-name: "Caronte ${{ github.ref_name }} · Apple silicon"
 on:
@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -42,160 +42,17 @@ jobs:
 
   binary:
     needs: tag
-    env:
-      VERSION: ${{ needs.tag.outputs.version }}
-      PUBLIC_KEY: ${{ !github.event.repository.private && vars.CARONTE_SPARKLE_PUBLIC_KEY || '' }}
-      PUBLIC_REPO: ${{ !github.event.repository.private }}
-    environment: source-read
-    runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
-    timeout-minutes: 60
-    steps: &macos_steps
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          path: caronte
-          persist-credentials: false
-      - name: Request read-only access to the three libraries
-        id: libraries
-        if: github.event.repository.private
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
-        with:
-          app-id: ${{ vars.SOURCE_APP_ID }}
-          private-key: ${{ secrets.SOURCE_APP_KEY }}
-          owner: neural-harmonics
-          repositories: agent-providers,terminal-kit,nh-ui
-          permission-contents: read
-      - name: Fetch only locked sibling revisions
-        id: siblings
-        shell: bash
-        env:
-          GH_TOKEN: ${{ steps.libraries.outputs.token || github.token }}
-        run: |
-          set -euo pipefail
-          lock=caronte/Dependencies.lock
-          jq -e '.schemaVersion == 1 and (.dependencies | keys == ["agent-providers","nh-ui","terminal-kit"])' "$lock"
-          for repo in agent-providers terminal-kit nh-ui; do
-            sha=$(jq -er --arg repo "$repo" '.dependencies[$repo].revision' "$lock")
-            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-            git init -q "$repo"
-            git -C "$repo" -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
-              fetch --no-tags --depth=1 "https://github.com/neural-harmonics/$repo.git" "$sha"
-            git -C "$repo" checkout -q --detach FETCH_HEAD
-            test "$(git -C "$repo" rev-parse HEAD)" = "$sha"
-          done
-      - name: Verify build inputs and build Debug
-        id: verify
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(uname -m)" = arm64
-          if [[ "$GITHUB_REF_TYPE" == tag && "$PUBLIC_REPO" == true ]]; then test -n "$PUBLIC_KEY"; fi
-          test "$(git -C caronte rev-parse HEAD)" = "$GITHUB_SHA"
-          xcodebuild -version
-          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-          # The SwiftTerm plugin approval applies only to this reviewed dependency graph.
-          shasum -a 256 -c <<'HASHES'
-          9b0c828ede13e11769941bf55edb4518a99aa4fdf3988151c74e26e8b6f52b25  caronte/CaronteApp.xcodeproj/project.pbxproj
-          789aa6146b25388d990dc200285ee0722827aa213795e2c89ceb7356b999543f  caronte/CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-          a025760c8c1e39e602601b14a41b3ef6f795270dfb0a91b7d95f2fabd7f66847  nh-ui/Package.swift
-          14a4089df3a7479270339714c67199e08d10586f907ae368f89bc72cbf9fac7b  terminal-kit/Package.swift
-          e67ed43bc8e4fb472deb455743a1d0e7f8bc213208237b08d627bab8c56282ef  agent-providers/Package.swift
-          HASHES
-          cd caronte
-          args=(-project CaronteApp.xcodeproj -scheme CaronteApp -derivedDataPath "$PWD/build"
-                -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile)
-          xcodebuild "${args[@]}" -resolvePackageDependencies | tee "$RUNNER_TEMP/resolve.log"
-          python3 - <<'PY'
-          from pathlib import Path
-          import json, os, subprocess
-          log = (Path(os.environ["RUNNER_TEMP"]) / "resolve.log").read_text()
-          lines = log.partition("Resolved source packages:")[2].split("\n\n", 1)[0].splitlines()
-          paths = {Path(s.strip().removesuffix(" @ local")).resolve() for line in lines
-                   for _, _, s in [line.partition(": ")] if s.startswith("/")}
-          expected = {Path("..", repo).resolve() for repo in json.loads(Path("Dependencies.lock").read_text())["dependencies"]}
-          if paths != expected:
-              raise SystemExit(f"Unexpected sibling paths: {paths}")
-          pins = json.loads(Path("CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())["pins"]
-          revisions = {p["identity"]: p["state"]["revision"] for p in pins}
-          actual = {}
-          for path in Path("build/SourcePackages/checkouts").iterdir():
-              if not path.is_dir():
-                  continue
-              if path.is_symlink() or subprocess.check_output(["git", "status", "--porcelain", "--ignored"], cwd=path):
-                  raise SystemExit(f"Untrusted dependency: {path}")
-              actual[path.name.lower()] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=path, text=True).strip()
-          if actual != revisions:
-              raise SystemExit("SwiftPM checkout revisions differ from Package.resolved")
-          PY
-          args+=(-skipPackagePluginValidation)
-          xcodebuild "${args[@]}" -configuration Debug build
-      - name: Test SSH, desktop UI and signed updates
-        working-directory: caronte
-        shell: bash
-        run: sh Tests/run.sh
-      - name: Build the Apple silicon app
-        working-directory: caronte
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
-            VERSION=$(plutil -extract CFBundleShortVersionString raw build/Build/Products/Debug/Caronte.app/Contents/Info.plist)
-          fi
-          args=(-project CaronteApp.xcodeproj -scheme CaronteApp -derivedDataPath "$PWD/build"
-                -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile
-                -skipPackagePluginValidation)
-          xcodebuild "${args[@]}" -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGN_IDENTITY=- MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="$PUBLIC_KEY" build
-          for repo in caronte agent-providers terminal-kit nh-ui; do
-            test -z "$(git -C "../$repo" status --porcelain)"
-          done
-      - name: Check embedded components and package Caronte
-        id: package
-        if: github.event_name == 'push' && github.ref_type == 'tag'
-        shell: bash
-        run: |
-          set -euo pipefail
-          app="caronte/build/Build/Products/Release/Caronte.app"
-          for exe in Caronte TerminalDaemon TerminalTools; do
-            test "$(lipo -archs "$app/Contents/MacOS/$exe")" = arm64
-          done
-          test -x "$app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
-          cmp caronte/LICENSE "$app/Contents/Resources/LICENSE"
-          for payload in helper.tar go-version darwin-arm64 darwin-amd64 linux-arm64 linux-amd64; do
-            test ! -e "$app/Contents/Resources/Remote/$payload"
-          done
-          test "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")" = "$PUBLIC_KEY"
-          codesign --verify --deep --strict "$app"
-          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-          test "$version" = "$VERSION"
-          test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$GITHUB_RUN_NUMBER"
-          name="Caronte-$GITHUB_REF_NAME-arm64"
-          mkdir artifacts
-          ditto -c -k --keepParent "$app" "artifacts/$name.zip"
-          cd artifacts
-          shasum -a 256 "$name.zip" > SHA256SUMS
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'push' && github.ref_type == 'tag'
-        with:
-          name: ${{ steps.package.outputs.name }}-attempt-${{ github.run_attempt }}
-          path: artifacts/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
-    outputs:
-      artifact: ${{ steps.package.outputs.name }}-attempt-${{ github.run_attempt }}
+    uses: neural-harmonics/nh-ci/.github/workflows/macos-app.yml@main
+    with:
+      version: ${{ needs.tag.outputs.version }}
 
   ci:
     if: >-
       github.repository == 'neural-harmonics/caronte' && github.event.repository.private == false &&
-      !github.event.deleted && (github.event_name == 'pull_request' || github.ref_type == 'branch')
-    runs-on: xcode-27
-    timeout-minutes: 60
-    env:
-      PUBLIC_REPO: 'true'
-      PUBLIC_KEY: ''
-    steps: *macos_steps
+      !github.event.deleted && ((github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name != 'pull_request' && github.ref_type == 'branch'))
+    uses: neural-harmonics/nh-ci/.github/workflows/macos-app.yml@main
 
   release:
     needs: [tag, binary]
@@ -204,9 +61,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Require a specific build artifact
+        env:
+          ARTIFACT_ID: ${{ needs.binary.outputs.artifact_id }}
+        run: '[[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: ${{ needs.binary.outputs.artifact }}
+          artifact-ids: ${{ needs.binary.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/download
       - name: Verify tag and create GitHub Release
         shell: bash
         env:
@@ -216,9 +79,10 @@ jobs:
           PUBLIC_REPO: ${{ !github.event.repository.private }}
         run: |
           set -euo pipefail
+          cd "$RUNNER_TEMP/download"
           tag="$GITHUB_REF_NAME"
           asset="Caronte-$tag-arm64.zip"
-          test "$(sha256sum "$asset")" = "$(cat SHA256SUMS)"
+          test "$(shasum -a 256 "$asset")" = "$(cat SHA256SUMS)"
           visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
           remote=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)
           test "$remote" = "$GITHUB_SHA"
@@ -270,7 +134,7 @@ jobs:
   pr-result:
     name: NH caronte build and test
     needs: ci
-    if: always() && github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !cancelled()
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.ci.result }}" = success
