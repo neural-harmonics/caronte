@@ -18,7 +18,7 @@ permissions:
 jobs:
   tag:
     if: github.repository == 'neural-harmonics/caronte' && github.ref_type == 'tag' && !github.event.deleted && github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     outputs:
       version: ${{ steps.parse.outputs.version }}
       channel: ${{ steps.parse.outputs.channel }}
@@ -47,7 +47,7 @@ jobs:
       PUBLIC_KEY: ${{ !github.event.repository.private && vars.CARONTE_SPARKLE_PUBLIC_KEY || '' }}
       PUBLIC_REPO: ${{ !github.event.repository.private }}
     environment: source-read
-    runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
+    runs-on: self-hosted
     timeout-minutes: 60
     steps: &macos_steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -76,6 +76,10 @@ jobs:
           for repo in agent-providers terminal-kit nh-ui; do
             sha=$(jq -er --arg repo "$repo" '.dependencies[$repo].revision' "$lock")
             [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            # A persistent runner may still have a checkout from a different lock.
+            if [[ -e "$repo" || -L "$repo" ]]; then
+              mv "$repo" "$(mktemp -d "$RUNNER_TEMP/previous.XXXXXXXX")/"
+            fi
             git init -q "$repo"
             git -C "$repo" -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
               fetch --no-tags --depth=1 "https://github.com/neural-harmonics/$repo.git" "$sha"
@@ -169,9 +173,9 @@ jobs:
           test "$version" = "$VERSION"
           test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$GITHUB_RUN_NUMBER"
           name="Caronte-$GITHUB_REF_NAME-arm64"
-          mkdir artifacts
-          ditto -c -k --keepParent "$app" "artifacts/$name.zip"
-          cd artifacts
+          mkdir "$RUNNER_TEMP/artifacts"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/artifacts/$name.zip"
+          cd "$RUNNER_TEMP/artifacts"
           shasum -a 256 "$name.zip" > SHA256SUMS
           echo "name=$name" >> "$GITHUB_OUTPUT"
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
@@ -179,7 +183,7 @@ jobs:
         if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
           name: ${{ steps.package.outputs.name }}-attempt-${{ github.run_attempt }}
-          path: artifacts/
+          path: ${{ runner.temp }}/artifacts/
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
@@ -189,8 +193,10 @@ jobs:
   ci:
     if: >-
       github.repository == 'neural-harmonics/caronte' && github.event.repository.private == false &&
-      !github.event.deleted && (github.event_name == 'pull_request' || github.ref_type == 'branch')
-    runs-on: xcode-27
+      !github.event.deleted && ((github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name != 'pull_request' && github.ref_type == 'branch'))
+    runs-on: self-hosted
     timeout-minutes: 60
     env:
       PUBLIC_REPO: 'true'
@@ -200,13 +206,14 @@ jobs:
   release:
     needs: [tag, binary]
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ${{ needs.binary.outputs.artifact }}
+          path: ${{ runner.temp }}/download
       - name: Verify tag and create GitHub Release
         shell: bash
         env:
@@ -216,9 +223,10 @@ jobs:
           PUBLIC_REPO: ${{ !github.event.repository.private }}
         run: |
           set -euo pipefail
+          cd "$RUNNER_TEMP/download"
           tag="$GITHUB_REF_NAME"
           asset="Caronte-$tag-arm64.zip"
-          test "$(sha256sum "$asset")" = "$(cat SHA256SUMS)"
+          test "$(shasum -a 256 "$asset")" = "$(cat SHA256SUMS)"
           visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
           remote=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)
           test "$remote" = "$GITHUB_SHA"
@@ -247,7 +255,7 @@ jobs:
   dispatch:
     needs: release
     if: github.event.repository.private == false && github.event_name == 'push' && github.ref_type == 'tag'
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     environment: release-dispatch
     permissions: {}
     steps:
@@ -271,6 +279,6 @@ jobs:
     name: NH caronte build and test
     needs: ci
     if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - run: test "${{ needs.ci.result }}" = success
