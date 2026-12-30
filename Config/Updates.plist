@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CaronteReleaseTag</key>
-    <string>$(CARONTE_RELEASE_TAG)</string>
+    <key>NHReleaseTag</key>
+    <string>$(NH_RELEASE_TAG)</string>
     <key>SUFeedURL</key>
     <string>https://neural-harmonics.github.io/caronte/stable/appcast.xml</string>
     <key>SUPublicEDKey</key>
