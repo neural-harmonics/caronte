@@ -79,6 +79,7 @@ extension Workspace {
         if let page { settingsPage = page } else if settingsWindow == nil { settingsPage = .appearance }
         if let profile { profileToEdit = profile }
         if let settingsWindow {
+            if settingsWindow.isMiniaturized { settingsWindow.deminiaturize(nil) }
             settingsWindow.level = controller.window?.level ?? .normal
             settingsWindow.makeKeyAndOrderFront(nil)
             return
@@ -86,7 +87,7 @@ extension Workspace {
         let placement = SettingsSizing()
         let panel = SettingsPanel(
             contentRect: NSRect(origin: .zero, size: placement.sizing.minimum),
-            styleMask: [.borderless, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
+            styleMask: [.borderless, .resizable, .miniaturizable, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = "Settings"
         panel.level = controller.window?.level ?? .normal
         panel.isReleasedWhenClosed = false
@@ -117,21 +118,14 @@ extension Workspace {
 
 struct SettingsContent: View {
     let close: () -> Void
-    @FocusState private var doneFocused: Bool
     @AppStorage("appearance") private var mode = "System"
     @Environment(\.colorScheme) private var system
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Label("Settings", systemImage: "gearshape").font(.headline).allowsHitTesting(false)
-                Spacer()
-                Button("Done", action: close).buttonStyle(.borderedProminent).keyboardShortcut(.cancelAction)
-                    .focused($doneFocused)
-            }.nhDragBar(inset: 18)
+            NHSettingsBar("Caronte Settings", close: close)
             Preferences().padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 28)
         }
-        .onAppear { doneFocused = true }
         .background(NHMaterialSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
         .overlay(alignment: .bottomTrailing) { NHResizeHandle().frame(width: 22, height: 22).padding(7) }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))

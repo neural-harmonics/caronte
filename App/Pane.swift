@@ -1,5 +1,6 @@
 import NHTerminalUI
 import NHUI
+import NHWindows
 import SwiftUI
 import TerminalKit
 
@@ -16,6 +17,7 @@ struct Pane: View {
     private var style: PaneStyle { workspace.saved.style(id) }
 
     private var appearance = NHAppearanceSettings()
+    @AppStorage("appearance") private var mode = "System"
     @AppStorage("terminalBlocks") private var blocks = false
 
     private var agentStyle: TerminalAgentStyle {
@@ -25,7 +27,19 @@ struct Pane: View {
     var body: some View {
         GeometryReader { bounds in
             VStack(spacing: 0) {
-                header
+                if (owner?.tree.terminals.count ?? 0) > 1 && !maximized {
+                    // Native split views host each caption in its own SwiftUI environment.
+                    PaneToolbar(workspace: workspace, shell: shell, runtime: runtime, link: link,
+                        placement: .caption(width: bounds.size.width))
+                        .padding(.horizontal, 6)
+                        #if DEBUG
+                            .background(NHActionMarker(identifier: "pane-caption-" + id.uuidString))
+                        #endif
+                        .environment(\.nhDragBarStyle, .mini)
+                        .nhBarSurface()
+                        .environment(\.colorScheme, mode == "System" ? appearance.systemScheme : mode == "Light" ? .light : .dark)
+                        .contentShape(Rectangle()).onTapGesture { focus() }
+                }
                 if !link.issue.isEmpty {
                     Text(link.issue).font(.caption).foregroundStyle(.red).textSelection(.enabled).padding(6)
                 }
@@ -52,65 +66,6 @@ struct Pane: View {
                 }
             }
         }
-    }
-
-    private var header: some View {
-        HStack(spacing: 9) {
-            Image(systemName: shell.remote == nil ? "terminal" : "network")
-                .help(shell.remote?.destination ?? "Local terminal")
-            Text(link.activity.directory ?? shell.folder).lineLimit(1).truncationMode(.head)
-            Spacer(minLength: 2)
-            if link.status != "Running" { Text(link.status).foregroundStyle(.secondary) }
-            NHPaneProfileMenu(
-                profiles: workspace.saved.profiles, current: style.profile,
-                explicit: owner?.state(id).profile,
-                select: { profile in workspace.updatePane(id) { $0.profile = profile } },
-                edit: {
-                    workspace.showSettings(providers, page: .profiles, profile: style.profile.id)
-                },
-                manage: { workspace.showSettings(providers, page: .profiles) }
-            ).frame(maxWidth: 115)
-            Menu {
-                ForEach([true, false], id: \.self) { right in
-                    NHPaneSplitMenu(
-                        right: right, profiles: workspace.saved.profiles,
-                        split: { profile in
-                            workspace.split(beside: id, right: right, profile: profile)
-                        }
-                    ) { EmptyView() }
-                }
-                Divider()
-                Button("Terminal Agent") { link.toggleAgent() }
-                Button("Explain Screen") { link.explain(nil) }
-                Button("Explain Last Command") { link.explain(link.recent.last) }.disabled(link.recent.isEmpty)
-                Button("Explain Selection") {
-                    guard let selection = runtime.view?.getSelection(), !selection.isEmpty else {
-                        workspace.issue = "Select some terminal text first."
-                        return
-                    }
-                    link.explain(nil, selection: selection)
-                }
-                Divider()
-                Button("Restart Shell…") { workspace.request(.restart, for: id) }.disabled(!link.hasControl)
-                Button(maximized ? "Restore Pane" : "Maximize Pane") {
-                    workspace.toggleMaximize(id)
-                }.disabled(owner?.tree.terminals.count == 1)
-                Button("Close Pane", role: .destructive) { workspace.closePane(id) }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }.menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel("Pane actions").help("Pane actions")
-            Button { workspace.closePane(id) } label: {
-                Image(systemName: "xmark")
-            }.buttonStyle(.plain).help("Close Pane").accessibilityLabel("Close Pane")
-        }
-        .font(.callout).menuStyle(.borderlessButton).padding(.horizontal, 10).frame(height: 32)
-        .background {
-            if selected && !maximized && (owner?.tree.terminals.count ?? 0) > 1 {
-                Color.primary.opacity(0.08)
-            }
-        }
-        .background(.bar).contentShape(Rectangle()).onTapGesture { focus() }
     }
 
     private func focus() {
@@ -154,6 +109,149 @@ struct Pane: View {
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay { TerminalFindBar(find: link.finder) }
+    }
+}
+
+/// Single panes share the window toolbar. Split captions own their pane-specific menus.
+struct PaneToolbar: View {
+    enum Placement: Equatable { case embedded, detached, caption(width: CGFloat) }
+
+    @EnvironmentObject var providers: Providers
+    @ObservedObject var workspace: Workspace
+    let shell: Shell
+    let runtime: PaneRuntime
+    @ObservedObject var link: ShellConnection
+    let placement: Placement
+    private var appearance = NHAppearanceSettings()
+
+    private var id: UUID { shell.id }
+    private var owner: TerminalLayout? { workspace.saved.owner(of: id) }
+    private var maximized: Bool { owner.flatMap { workspace.maximized[$0.id] } == id }
+    private var style: PaneStyle { workspace.saved.style(id) }
+    private var host: String { shell.remote?.destination ?? shell.unavailableHost ?? "Local" }
+    private var directory: String {
+        let path = link.activity.directory ?? shell.folder
+        return shell.remote == nil ? (path as NSString).abbreviatingWithTildeInPath : path
+    }
+
+    var body: some View {
+        if case .caption(let width) = placement {
+            HStack(spacing: 4) {
+                if width >= 110 { location(compact: width < 200) }
+                else { Spacer(minLength: 0) }
+                if width >= 84 { profile }
+                actions(includeProfile: width < 84)
+            }
+            .frame(height: 26)
+            .overlay(alignment: .bottom) {
+                if owner?.focus == id {
+                    Rectangle().fill(appearance.palette.accent).frame(height: 2).allowsHitTesting(false)
+                }
+            }
+        } else {
+            let split = (owner?.tree.terminals.count ?? 0) > 1 && !maximized
+            if split {
+                Text(owner?.name ?? shell.title).font(.headline).lineLimit(1).truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
+            } else {
+                location(compact: false)
+            }
+            if placement == .embedded || split {
+                NHToolbarButton(title: "Open SSH Shell", symbol: "network", action: openSSH)
+            }
+            NHToolbarButton(title: "Split Right", symbol: "rectangle.split.2x1") {
+                workspace.split(beside: id, right: true)
+            }
+            NHToolbarButton(title: "Split Down", symbol: "rectangle.split.1x2") {
+                workspace.split(beside: id, right: false)
+            }
+            NHToolbarButton(title: "Find in this pane", symbol: "magnifyingglass") { link.finder.open() }
+            NHToolbarButton(title: "Toggle Terminal Agent", symbol: "sparkles", selected: link.showAgent) {
+                link.toggleAgent()
+            }
+            if !split {
+                NHToolbarDivider()
+                profile
+                actions()
+            }
+        }
+    }
+
+    private func openSSH() {
+        workspace.controller.show()
+        workspace.showingSSH = true
+    }
+
+    private func location(compact: Bool) -> some View {
+        let name = placement == .detached ? owner?.name ?? shell.title : host
+        return HStack(spacing: 6) {
+            if placement == .embedded {
+                Image(systemName: shell.remote == nil ? "terminal" : "network")
+            } else {
+                Circle().fill(link.status == "Running" ? Color.green : .orange).frame(width: 8, height: 8)
+            }
+            Text(name).fontWeight(.semibold).truncationMode(.middle)
+            if !compact {
+                Text(directory).truncationMode(.head)
+                    .foregroundStyle(placement == .detached ? Color.secondary : appearance.palette.accent)
+            }
+            if link.status != "Running" {
+                Text(link.status).foregroundStyle(.secondary).truncationMode(.tail)
+            }
+        }
+        .font(.callout).lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help([host, directory, link.status].joined(separator: " · "))
+        .allowsHitTesting(placement != .detached)
+    }
+
+    private var profile: some View {
+        NHPaneProfileMenu(
+            profiles: workspace.saved.profiles, current: style.profile,
+            explicit: owner?.state(id).profile,
+            select: { profile in workspace.updatePane(id) { $0.profile = profile } },
+            edit: {
+                workspace.showSettings(providers, page: .profiles, profile: style.profile.id)
+            },
+            manage: { workspace.showSettings(providers, page: .profiles) }
+        )
+        .fixedSize()
+    }
+
+    private func actions(includeProfile: Bool = false) -> some View {
+        Menu {
+            if placement == .detached { Button("Open SSH Shell", action: openSSH) }
+            if includeProfile { profile }
+            ForEach([true, false], id: \.self) { right in
+                NHPaneSplitMenu(
+                    right: right, profiles: workspace.saved.profiles,
+                    split: { profile in
+                        workspace.split(beside: id, right: right, profile: profile)
+                    }
+                ) { EmptyView() }
+            }
+            Divider()
+            Button("Terminal Agent") { link.toggleAgent() }
+            Button("Explain Screen") { link.explain(nil) }
+            Button("Explain Last Command") { link.explain(link.recent.last) }.disabled(link.recent.isEmpty)
+            Button("Explain Selection") {
+                guard let selection = runtime.view?.getSelection(), !selection.isEmpty else {
+                    workspace.issue = "Select some terminal text first."
+                    return
+                }
+                link.explain(nil, selection: selection)
+            }
+            Divider()
+            Button("Restart Shell…") { workspace.request(.restart, for: id) }.disabled(!link.hasControl)
+            Button(maximized ? "Restore Pane" : "Maximize Pane") {
+                workspace.toggleMaximize(id)
+            }.disabled(owner?.tree.terminals.count == 1)
+            Button("Close Pane", role: .destructive) { workspace.closePane(id) }
+        } label: {
+            NHToolbarIcon("ellipsis")
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel("Pane actions").help("Pane actions")
     }
 }
 

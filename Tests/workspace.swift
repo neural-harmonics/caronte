@@ -81,6 +81,24 @@ import TerminalKit
             RunLoop.main.run(until: Date().addingTimeInterval(0.03))
         }
     }
+    func marker(_ view: NSView, _ identifier: String) -> NSView? {
+        if view.identifier?.rawValue == identifier { return view }
+        return view.subviews.lazy.compactMap { marker($0, identifier) }.first
+    }
+    func click(_ symbol: String, in panel: NSWindow) {
+        let identifier = "drawer-toolbar-" + symbol
+        wait(identifier) { marker(panel.contentView!, identifier) != nil }
+        // Allow the hosting view to attach to the panel and commit the current hit regions.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        panel.contentView?.layoutSubtreeIfNeeded()
+        let button = marker(panel.contentView!, identifier)!
+        let point = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            panel.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+        }
+    }
     let a = workspace.active!
     wait("provider-free shell") { a.hasControl && a.promptReady }
     func checkFocus(_ detached: NSWindow) {
@@ -209,6 +227,16 @@ import TerminalKit
         precondition(settings.minSize == minimum && initial.size == minimum, "First open \(initial), min \(settings.minSize)")
         precondition(abs(initial.midX - area.midX) <= 1 && abs(initial.midY - area.midY) <= 1)
         precondition(workspace.settingsPage == .appearance)
+        click("arrow.down.left.and.arrow.up.right", in: settings)
+        wait("expanded Settings") { settings.isZoomed }
+        click("arrow.up.right.and.arrow.down.left", in: settings)
+        wait("restored Settings geometry") { !settings.isZoomed && settings.frame == initial }
+        click("minus", in: settings)
+        wait("minimized Settings") { settings.isMiniaturized }
+        workspace.showSettings(providers)
+        wait("reopened minimized Settings") { settings.isVisible && !settings.isMiniaturized }
+        precondition(settings.frame == initial && workspace.settingsWindow === settings)
+        print("PASS Settings expand, restore, minimize and refocus")
         let pages = SettingsTab.allCases.flatMap(\.pages)
         SoftwareUpdates.shared.start(in: workspace)
         let updates = SoftwareUpdates.shared
@@ -282,14 +310,19 @@ import TerminalKit
         precondition(moved == frame.offsetBy(dx: 18, dy: -20), "Settings moved to \(moved)")
         workspace.showSettings(providers)
         precondition(workspace.settingsWindow === settings && settings.frame == moved)
-        settings.performClose(nil)
-        precondition(workspace.settingsWindow == nil)
+        click("xmark", in: settings)
+        wait("close Settings") { workspace.settingsWindow == nil }
         workspace.showSettings(providers)
         let restored = workspace.settingsWindow!
         wait("restored Settings") { restored.isVisible && restored.frame == moved }
         precondition(restored !== settings && a.hasControl && workspace.settingsPage == .appearance)
         precondition(window.frame == drawerFrame, "Drawer changed from \(drawerFrame) to \(window.frame)")
-        restored.performClose(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let escape = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: restored.windowNumber,
+            context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
+        if !restored.performKeyEquivalent(with: escape) { restored.sendEvent(escape) }
+        wait("Escape closes Settings") { workspace.settingsWindow == nil }
         let child = Process()
         child.executableURL = Bundle.main.executableURL
         child.arguments = [home, "-mode", "System"]
@@ -343,34 +376,37 @@ import TerminalKit
     }
     func checkToolbar(_ host: NSWindow, detached: Bool, name: String) throws {
         let content = host.contentView!
-        func marker(_ view: NSView, _ symbol: String) -> NSView? {
-            if view.identifier?.rawValue == "drawer-toolbar-" + symbol { return view }
-            for child in view.subviews {
-                if let found = marker(child, symbol) { return found }
-            }
-            return nil
-        }
+        func button(_ symbol: String) -> NSView? { marker(content, "drawer-toolbar-" + symbol) }
         let action = detached ? "arrow.down.left.square" : "arrow.up.right.square"
-        wait(name) { marker(content, action) != nil }
+        let size: CGFloat = UserDefaults.standard.string(forKey: "dragBarStyle") == "Mini" ? 32 : 46
+        wait(name) { button(action) != nil && marker(content, "terminal-toolbar")?.bounds.height == size }
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         content.layoutSubtreeIfNeeded()
         precondition(host.toolbar == nil)
         func rect(_ symbol: String) -> CGRect {
-            let item = marker(content, symbol)!
+            let item = button(symbol)!
             return item.convert(item.bounds, to: nil)
         }
-        precondition(marker(content, "rectangle.grid.2x2") == nil, "Unexpected Pane Previews button")
-        let buttons = ["network", "rectangle.split.2x1", "rectangle.split.1x2",
-                       "magnifyingglass", "sparkles", action].map(rect)
+        precondition(button("rectangle.grid.2x2") == nil, "Unexpected Pane Previews button")
+        let toolbar = marker(content, "terminal-toolbar")!
+        precondition(button("rectangle.badge.xmark") == nil)
+        let captions = workspace.saved.layout.tree.terminals.compactMap { marker(content, "pane-caption-" + $0.uuidString) }
+        let count = workspace.maximized[workspace.saved.layout.id] == nil ? workspace.saved.layout.tree.terminals.count : 1
+        precondition(captions.count == (count > 1 ? count : 0) && captions.allSatisfy { $0.bounds.height == 26 })
+        var symbols = ["rectangle.split.2x1", "rectangle.split.1x2", "magnifyingglass", "sparkles", action]
+        if !detached || count > 1 { symbols.append("network") }
+        if detached { symbols += ["minus", "xmark"] }
+        let buttons = symbols.map(rect)
         for (index, frame) in buttons.enumerated() {
             precondition(frame.width > 0 && abs(frame.midY - buttons[0].midY) < 1)
+            precondition(toolbar.convert(toolbar.bounds, to: nil).contains(frame), "Clipped button: \(symbols[index])")
             precondition(!buttons.prefix(index).contains { $0.intersects(frame) })
         }
         if detached {
             let expand = "arrow.down.left.and.arrow.up.right"
             let restore = "arrow.up.right.and.arrow.down.left"
-            precondition(marker(content, host.isZoomed ? restore : expand) != nil)
-            precondition(marker(content, host.isZoomed ? expand : restore) == nil)
+            precondition(button(host.isZoomed ? restore : expand) != nil)
+            precondition(button(host.isZoomed ? expand : restore) == nil)
         } else {
             precondition(rect("chevron.left").minY > buttons[0].maxY)
         }
@@ -381,7 +417,10 @@ import TerminalKit
         return view.subviews.lazy.compactMap(previewTerminal).first
     }
     let runtime = workspace.runtimes[first]
-    try checkToolbar(window, detached: false, name: "docked")
+    for size in NHDragBarStyle.allCases {
+        UserDefaults.standard.set(size.rawValue, forKey: "dragBarStyle")
+        try checkToolbar(window, detached: false, name: "docked-" + size.rawValue)
+    }
     if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
         for mode in NHDrawerPresentation.allCases {
             UserDefaults.standard.set(mode.rawValue, forKey: "drawerPresentation")
@@ -399,7 +438,10 @@ import TerminalKit
     workspace.detach(providers)
     wait("detached owner") { runtime?.view?.window === workspace.terminalWindow && workspace.detached }
     let firstWindow = workspace.terminalWindow!
-    try checkToolbar(firstWindow, detached: true, name: "detached")
+    for size in NHDragBarStyle.allCases {
+        UserDefaults.standard.set(size.rawValue, forKey: "dragBarStyle")
+        try checkToolbar(firstWindow, detached: true, name: "detached-" + size.rawValue)
+    }
     let originalProfile = workspace.saved.layout.state(first).profile
     for profile in [workspace.saved.profiles[2].id, originalProfile] {
         workspace.updatePane(first) { $0.profile = profile }
@@ -479,7 +521,8 @@ import TerminalKit
         try workspace.detach(.init("terminal", first), providers: providers)
         precondition(workspace.windows.count == 1 && workspace.terminalWindow === floating)
         precondition(workspace.saved.shelf == true && workspace.drawer?.state.current == history)
-        floating.performClose(nil)
+        click("xmark", in: floating)
+        wait("window close preserves shell") { workspace.terminalWindow == nil }
         precondition(workspace.saved.shelf == true && a.hasControl)
     }
     try workspace.open(.init("terminal", first))
@@ -581,6 +624,10 @@ import TerminalKit
     let b = workspace.active!
     wait("split") { b.hasControl && b.promptReady && a.view?.window === window }
     precondition(workspace.saved.layout.state(second).profile == workspace.saved.profiles[1].id)
+    try checkToolbar(window, detached: false, name: "split")
+    click("magnifyingglass", in: window)
+    wait("focused pane search") { b.finder.visible && !a.finder.visible }
+    b.finder.close()
     wait("profile") { (b.view as? ShellView)?.paneStyle?.profile.name == "Monitoring" }
     precondition(Workspace().saved.layout == workspace.saved.layout)
     print("PASS provider-free shell, Unicode, search, split and saved pane profile")
@@ -610,6 +657,7 @@ import TerminalKit
     chooseMenu(menu(first), "Maximize Pane")
     wait("maximize") { b.view?.window == nil && a.view?.window === window }
     precondition(b.hasControl && a.hasControl && workspace.saved.layout.tree.terminals == [first, second])
+    try checkToolbar(window, detached: false, name: "maximized")
     chooseMenu(menu(first), "Restore Pane")
     wait("restore") { a.view?.window === window && b.view?.window === window }
     precondition(a.screenText.contains("preview-456") && workspace.saved.shells[first]?.terminalRecord?.secret == firstSecret)
@@ -717,6 +765,7 @@ import TerminalKit
             workspace.detached && a.view?.window === workspace.terminalWindow
                 && b.view?.window === workspace.terminalWindow
         }
+        try checkToolbar(workspace.terminalWindow!, detached: true, name: "detached-split-" + name)
         precondition(a.agent === agent && agent.proposal?.id == proposal.id)
         chooseMenu(menu(second), "Maximize Pane")
         wait("hidden approval pane") { a.view?.window == nil && b.view?.window === workspace.terminalWindow }

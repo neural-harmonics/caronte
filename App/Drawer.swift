@@ -15,6 +15,7 @@ struct Drawer: View {
     @AppStorage("drawerAboveApps") private var pinned = false
     @State private var pending: Workspace.TerminalRequest?
     @State private var failure: String?
+    @State private var layoutOptions = false
     private var appearance = NHAppearanceSettings()
 
     private var group: NHDrawerTab? {
@@ -212,33 +213,28 @@ struct Drawer: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 6) {
                 if showingPane { NHToolbarButton(title: "Back", symbol: "chevron.left", action: back) }
                 Text("Caronte").font(.headline).lineLimit(1).allowsHitTesting(false)
                 Spacer(minLength: 4)
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        NHRowOptionsButton(scope: "Applies to all terminal groups")
-                        Picker("Layout", selection: $presentation) {
-                            ForEach(NHDrawerPresentation.allCases, id: \.self) { Text($0.rawValue) }
-                        }.fixedSize()
+                NHRowOptionsButton(scope: "Applies to all terminal groups")
+                NHToolbarButton(title: "Workspace layout", symbol: "rectangle.split.3x1", selected: layoutOptions) {
+                    layoutOptions.toggle()
+                }
+                .popover(isPresented: $layoutOptions, arrowEdge: .bottom) {
+                    Picker("Layout", selection: $presentation) {
+                        ForEach(NHDrawerPresentation.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                    Menu {
-                        Picker("Layout", selection: $presentation) {
-                            ForEach(NHDrawerPresentation.allCases, id: \.self) { Text($0.rawValue) }
-                        }
-                        Toggle("Live previews", isOn: rows.$previews)
-                        Button("Row settings…") { workspace.showSettings(providers, page: .drawer) }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                    .fixedSize().accessibilityLabel("Drawer options").help("Drawer options")
+                    .pickerStyle(.radioGroup)
+                    .padding(16)
+                    .tint(appearance.palette.accent)
+                    .environment(\.colorScheme, appearance.overrideScheme ?? appearance.systemScheme)
                 }
                 NHToolbarButton(
                     title: pinned ? "Unpin" : "Pin above other apps", symbol: pinned ? "pin.fill" : "pin",
                     selected: pinned
                 ) { pinned.toggle() }
-                NHToolbarButton(title: "Settings", symbol: "gear") { workspace.showSettings(providers) }
+                NHToolbarButton(title: "Settings", symbol: "gearshape") { workspace.showSettings(providers) }
                 NHToolbarButton(title: "Hide Drawer", symbol: "xmark") { workspace.controller.hide() }
             }.nhDragBar { workspace.controller.reset(presentation, expanded: showingPane) }
             NHDrawerView(service: service) {
