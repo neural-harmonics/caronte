@@ -42,7 +42,6 @@ runs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test -n "$PUBLIC_KEY"; fi
           test "$(git -C caronte rev-parse HEAD)" = "$GITHUB_SHA"
           xcodebuild -version
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
@@ -86,6 +85,19 @@ runs:
         working-directory: caronte
         shell: bash
         run: sh Tests/run.sh --ci
+      - name: Select the beta distribution mode
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The caller passes the full tag only for the selected unsigned beta.
+          if [[ "$VERSION" == "$GITHUB_REF_NAME" && "$GITHUB_REF_NAME" == *-beta.* ]]; then
+            numeric=${VERSION#v}
+            echo "VERSION=${numeric%%-*}" >> "$GITHUB_ENV"
+            echo 'PUBLIC_KEY=' >> "$GITHUB_ENV"
+          else
+            test -n "$PUBLIC_KEY"
+          fi
       - name: Build the Apple silicon app
         working-directory: caronte
         shell: bash
@@ -97,6 +109,9 @@ runs:
           args=(-project CaronteApp.xcodeproj -scheme CaronteApp -derivedDataPath "$PWD/build"
                 -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile
                 -skipPackagePluginValidation)
+          if [[ "$GITHUB_REF_TYPE" == tag && -z "$PUBLIC_KEY" ]]; then
+            args+=(ENABLE_HARDENED_RUNTIME=NO)
+          fi
           xcodebuild "${args[@]}" -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGN_IDENTITY=- MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="${PUBLIC_KEY:-}" build
           for repo in caronte agent-providers terminal-kit nh-ui; do
