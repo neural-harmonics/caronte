@@ -123,14 +123,35 @@ struct UpdateButton: View {
     }
 }
 
+struct InstalledVersion {
+    let version: String
+    let build: String
+
+    init(info: [String: Any] = Bundle.main.infoDictionary ?? [:]) {
+        let marketing = info["CFBundleShortVersionString"] as? String ?? "—"
+        build = info["CFBundleVersion"] as? String ?? "—"
+        let tag = info["CaronteReleaseTag"] as? String
+        let betaPrefix = "v\(marketing)-beta."
+        if let tag, tag == "v\(marketing)" {
+            version = tag
+        } else if let tag, tag.hasPrefix(betaPrefix),
+                  tag.dropFirst(betaPrefix.count).wholeMatch(of: #/[1-9][0-9]*/#) != nil {
+            // A promoted DMG retains the original beta's bundle metadata.
+            version = "\(tag) · build origin"
+        } else {
+            version = marketing
+        }
+    }
+
+    var label: String { "Caronte \(version) (build \(build))" }
+}
+
 struct UpdateSettings: View {
     @ObservedObject private var updates = SoftwareUpdates.shared
-    private let info = Bundle.main.infoDictionary ?? [:]
+    private let installed = InstalledVersion()
 
     var body: some View {
-        let version = info["CFBundleShortVersionString"] as? String ?? "—"
-        let build = info["CFBundleVersion"] as? String ?? "—"
-        Label("Caronte \(version) (\(build))", systemImage: "arrow.triangle.2.circlepath")
+        Label(installed.label, systemImage: "arrow.triangle.2.circlepath")
             .font(.headline)
         #if DEBUG
         Divider()
