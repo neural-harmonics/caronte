@@ -88,12 +88,12 @@ runs:
       - name: Select the beta distribution mode
         if: github.ref_type == 'tag'
         shell: bash
-        env:
-          UNSIGNED_TAG: ${{ vars.CARONTE_UNSIGNED_BETA_TAG }}
-          PUBLIC_REPO: ${{ !github.event.repository.private }}
         run: |
           set -euo pipefail
-          if [[ "$PUBLIC_REPO" == true && "$GITHUB_REF_NAME" == "$UNSIGNED_TAG" && "$GITHUB_REF_NAME" == *-beta.* ]]; then
+          # The caller passes the full tag only for the selected unsigned beta.
+          if [[ "$VERSION" == "$GITHUB_REF_NAME" && "$GITHUB_REF_NAME" == *-beta.* ]]; then
+            numeric=${VERSION#v}
+            echo "VERSION=${numeric%%-*}" >> "$GITHUB_ENV"
             echo 'PUBLIC_KEY=' >> "$GITHUB_ENV"
           else
             test -n "$PUBLIC_KEY"

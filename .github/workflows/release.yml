@@ -44,7 +44,7 @@ jobs:
     needs: tag
     uses: neural-harmonics/nh-ci/.github/workflows/macos-app.yml@main
     with:
-      version: ${{ needs.tag.outputs.version }}
+      version: ${{ github.event.repository.private == false && needs.tag.outputs.channel == 'beta' && github.ref_name == vars.CARONTE_UNSIGNED_BETA_TAG && github.ref_name || needs.tag.outputs.version }}
 
   ci:
     if: >-
