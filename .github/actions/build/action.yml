@@ -82,10 +82,10 @@ runs:
           PY
           args+=(-skipPackagePluginValidation)
           xcodebuild "${args[@]}" -configuration Debug build
-      - name: Test SSH, desktop UI and signed updates
+      - name: Test SSH, workspace and signed updates
         working-directory: caronte
         shell: bash
-        run: sh Tests/run.sh
+        run: sh Tests/run.sh --ci
       - name: Build the Apple silicon app
         working-directory: caronte
         shell: bash
