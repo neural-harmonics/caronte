@@ -130,7 +130,7 @@ struct InstalledVersion {
     init(info: [String: Any] = Bundle.main.infoDictionary ?? [:]) {
         let marketing = info["CFBundleShortVersionString"] as? String ?? "—"
         build = info["CFBundleVersion"] as? String ?? "—"
-        let tag = info["CaronteReleaseTag"] as? String
+        let tag = (info["NHReleaseTag"] ?? info["CaronteReleaseTag"]) as? String
         let betaPrefix = "v\(marketing)-beta."
         if let tag, tag == "v\(marketing)" {
             version = tag
