@@ -113,6 +113,25 @@ import TerminalKit
         app.activate()
         wait("active desktop and key drawer") { app.isActive && window.isKeyWindow && window.level == .floating }
         wait("initial drawer without a focused control") { window.firstResponder === window }
+        func checkNavigation(_ target: NSWindow, _ name: String, reverse: Bool = false) {
+            wait(name + " key") { target.isKeyWindow }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+            let focus = NHWindowFocusController.forWindow(target)
+            precondition(!focus.navigating && target.firstResponder === target, name + " opened with focus")
+            app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: reverse ? .shift : [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber, context: nil,
+                characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48)!)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            precondition(focus.navigating && target.firstResponder !== target, name + " Tab navigation")
+            let point = NSPoint(x: 8, y: target.contentView!.bounds.midY)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                app.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+            }
+            precondition(!focus.navigating, name + " mouse reset")
+            print("PASS neutral, Tab and mouse reset", name)
+        }
         let shell = a.view!
         precondition(window.makeFirstResponder(shell))
         workspace.controller.hide()
@@ -144,6 +163,22 @@ import TerminalKit
                 precondition(window.firstResponder === window, "Focused shelf control in \(style) \(presentation)")
             }
         }
+        checkNavigation(window, "drawer")
+        workspace.controller.hide()
+        workspace.controller.show()
+        checkNavigation(window, "drawer reopened", reverse: true)
+        for editing in [false, true] {
+            workspace.editTerminal(editing ? workspace.saved.shells[first]! : Shell())
+            let editor = workspace.editorWindow!
+            checkNavigation(editor, editing ? "Edit Terminal" : "New Terminal")
+            editor.performClose(nil)
+            wait("editor dismissed") { workspace.editorWindow == nil }
+        }
+        workspace.showSettings(providers)
+        checkNavigation(workspace.settingsWindow!, "Settings")
+        workspace.settingsWindow?.performClose(nil)
+        wait("settings dismissed") { workspace.settingsWindow == nil }
+        workspace.controller.show()
         try workspace.open(.init("terminal", first))
         wait("explicit terminal focus") { window.firstResponder === shell }
         print("PASS neutral shelf in both toolbar styles and all four layouts")

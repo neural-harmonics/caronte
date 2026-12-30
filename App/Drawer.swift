@@ -225,7 +225,7 @@ struct Drawer: View {
                     Picker("Layout", selection: $presentation) {
                         ForEach(NHDrawerPresentation.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                    .pickerStyle(.radioGroup)
+                    .pickerStyle(.radioGroup).nhWindowFocus(neutral: true)
                     .padding(16)
                     .tint(appearance.palette.accent)
                     .environment(\.colorScheme, appearance.overrideScheme ?? appearance.systemScheme)
@@ -252,6 +252,7 @@ struct Drawer: View {
                     controller: workspace.controller, pinned: pinned, presentation: presentation,
                     expanded: showingPane)
             )
+            .nhWindowFocus()
             .onChange(of: showingPane) {
                 workspace.controller.position(presentation, expanded: showingPane)
             }
@@ -272,7 +273,7 @@ struct Drawer: View {
             .sheet(
                 isPresented: Binding(get: { workspace.showingSSH }, set: { workspace.showingSSH = $0 })
             ) {
-                SSHSheet().environmentObject(workspace)
+                SSHSheet().environmentObject(workspace).nhWindowFocus(neutral: true)
             }
             .alert(
                 pending?.action == .stop ? "Stop terminal?" : "Delete saved terminal?",

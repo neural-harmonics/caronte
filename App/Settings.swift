@@ -100,7 +100,7 @@ extension Workspace {
         panel.didClose = { [weak self] in self?.settingsWindow = nil }
         let host = NSHostingView(
             rootView: SettingsContent { [weak panel] in panel?.performClose(nil) }
-                .environmentObject(self).environmentObject(providers))
+                .environmentObject(self).environmentObject(providers).nhWindowFocus(neutral: true))
         // A root NSHostingView resets the panel's minimum during layout, even with sizing disabled.
         host.sizingOptions = []
         let container = NSView(frame: panel.contentRect(forFrameRect: panel.frame))
