@@ -347,25 +347,13 @@ extension Workspace {
 private struct DetachedTerminal: View {
     @ObservedObject var workspace: Workspace
     let id: UUID
+    @Environment(\.colorScheme) private var system
     @AppStorage("appearance") private var mode = "System"
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                NHToolbarButton(title: "Dock terminal", symbol: "arrow.down.left.square") {
-                    do { try workspace.dock(.init("layout", id)) } catch {
-                        workspace.issue = error.localizedDescription
-                    }
-                }
-                if let layout = workspace.saved[layout: id] {
-                    Text(layout.name).font(.headline).lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 8)
-                    TerminalControls(workspace: workspace, layout: layout)
-                }
-                NHWindowActions(window: workspace.windows[id])
-            }.nhDragBar()
-            WorkspaceView(workspace: workspace, layoutID: id)
-        }.frame(minWidth: 580, minHeight: 420)
+        WorkspaceView(workspace: workspace, layoutID: id)
+            .frame(minWidth: 580, minHeight: 420)
             .background(NHMaterialSurface(shape: Rectangle()))
+            .environment(\.colorScheme, mode == "System" ? system : mode == "Light" ? .light : .dark)
             .preferredColorScheme(mode == "System" ? nil : mode == "Light" ? .light : .dark)
     }
 }

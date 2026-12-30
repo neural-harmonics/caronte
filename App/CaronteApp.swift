@@ -1,5 +1,6 @@
 import NHDrawer
 import NHTerminalUI
+import NHUI
 import NHWindows
 import SwiftUI
 import TerminalKit
@@ -126,19 +127,7 @@ struct WorkspaceView: View {
                     ))
             } else {
                 VStack(spacing: 0) {
-                    if layoutID == nil {
-                        HStack(spacing: 6) {
-                            TerminalControls(workspace: workspace, layout: layout)
-                            Spacer()
-                            NHToolbarButton(title: "Detach terminal", symbol: "arrow.up.right.square") {
-                                workspace.detach(providers)
-                            }
-                        }
-                        .padding(.horizontal, 8)
-                        .modifier(NHBarHeight(embedded: true))
-                        .background(.bar)
-                        Divider()
-                    }
+                    TerminalToolbar(workspace: workspace, layout: layout, detached: layoutID != nil)
                     branch(workspace.maximized[layout.id].map(TerminalTree.pane) ?? layout.tree)
                 }
             }
@@ -198,25 +187,42 @@ struct WorkspaceView: View {
     }
 }
 
-struct TerminalControls: View {
+private struct TerminalToolbar: View {
+    @EnvironmentObject var providers: Providers
     @ObservedObject var workspace: Workspace
     let layout: TerminalLayout
+    let detached: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            NHToolbarButton(title: "Open SSH Shell", symbol: "network") {
-                workspace.controller.show()
-                workspace.showingSSH = true
+            if detached {
+                NHToolbarButton(title: "Dock terminal", symbol: "arrow.down.left.square") {
+                    do { try workspace.dock(.init("layout", layout.id)) }
+                    catch { workspace.issue = error.localizedDescription }
+                }
             }
-            NHToolbarButton(title: "Split Right", symbol: "rectangle.split.2x1") {
-                workspace.split(beside: layout.focus, right: true)
+            if let runtime = workspace.runtimes[layout.focus], let shell = workspace.saved.paneShell(layout.focus) {
+                PaneToolbar(workspace: workspace, shell: shell, runtime: runtime, link: runtime.link,
+                    placement: detached ? .detached : .embedded)
+            } else {
+                Text(layout.name).font(.headline).lineLimit(1).allowsHitTesting(false)
+                Spacer(minLength: 0)
             }
-            NHToolbarButton(title: "Split Down", symbol: "rectangle.split.1x2") {
-                workspace.split(beside: layout.focus, right: false)
+            if detached {
+                NHWindowActions(window: workspace.windows[layout.id])
+            } else {
+                NHToolbarButton(title: "Detach terminal", symbol: "arrow.up.right.square") {
+                    workspace.detach(providers, layout: layout)
+                }
             }
-            NHToolbarButton(title: "Find in this pane", symbol: "magnifyingglass") { workspace.runtimes[layout.focus]?.link.finder.open() }
-            NHToolbarButton(title: "Toggle Terminal Agent", symbol: "sparkles") { workspace.runtimes[layout.focus]?.link.toggleAgent() }
         }
+        .padding(.horizontal, 12)
+        .modifier(NHBarHeight())
+        #if DEBUG
+            .background(NHActionMarker(identifier: "terminal-toolbar"))
+        #endif
+        .background { if detached { NHWindowDragRegion() } }
+        .nhBarSurface()
     }
 }
 
