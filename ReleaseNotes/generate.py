@@ -67,7 +67,7 @@ def render(path, sha, tag, unsigned, releases):
         raise ValueError("Empty Caronte release notes")
     install = ("Extract the ZIP and move Caronte to Applications.\n\n"
                "**Unsigned beta.** This ad hoc build has no Developer ID signature or notarization. "
-               "macOS may block launch. Automatic updates are disabled." if unsigned else
+               "macOS may block launch. Select the Beta channel in Updates to receive Sparkle updates." if unsigned else
                "Open the DMG and drag Caronte to Applications.")
     parts = [body]
     if previous:
