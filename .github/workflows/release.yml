@@ -58,6 +58,8 @@ jobs:
     needs: [tag, binary]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    outputs:
+      dispatch: ${{ steps.publish.outputs.dispatch }}
     permissions:
       contents: write
     steps:
@@ -71,10 +73,12 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/download
       - name: Verify tag and create GitHub Release
+        id: publish
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ needs.tag.outputs.channel }}
+          UNSIGNED_TAG: ${{ vars.CARONTE_UNSIGNED_BETA_TAG }}
           RELEASE_OWNER: ${{ vars.RELEASE_OWNER }}
           PUBLIC_REPO: ${{ !github.event.repository.private }}
         run: |
@@ -94,12 +98,30 @@ jobs:
             test "$GITHUB_TRIGGERING_ACTOR" = "$RELEASE_OWNER"
             existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
               --jq ".[] | select(.tag_name == \"$tag\") | .draft")
+            unsigned=false
+            if [[ "$CHANNEL" == beta && "$tag" == "${UNSIGNED_TAG:-}" ]]; then unsigned=true; fi
+            python3 - "$asset" "$unsigned" <<'PY'
+          import plistlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              info = plistlib.loads(archive.read("Caronte.app/Contents/Info.plist"))
+              if (info["SUPublicEDKey"] == "") != (sys.argv[2] == "true"):
+                  raise SystemExit("Build and publication modes disagree")
+          PY
+            if [[ "$unsigned" == true ]]; then
+              test -z "$existing"
+              test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+              gh release create "$tag" "$asset" SHA256SUMS "${flags[@]}" \
+                --repo "$GITHUB_REPOSITORY" --title "Caronte $tag (unsigned beta)" \
+                --notes "Apple silicon test build from $GITHUB_SHA. Ad hoc signed without Developer ID or notarization. macOS may block launch. Automatic updates are disabled."
+              exit 0
+            fi
             if [[ -z "$existing" ]]; then
               gh release create "$tag" --repo "$GITHUB_REPOSITORY" "${flags[@]}" --draft \
                 --title "Caronte $tag" --notes "Caronte ${tag#v} for Apple silicon."
             else
               test "$existing" = true
             fi
+            echo "dispatch=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           test "$PUBLIC_REPO" = false
@@ -110,7 +132,7 @@ jobs:
 
   dispatch:
     needs: release
-    if: github.event.repository.private == false && github.event_name == 'push' && github.ref_type == 'tag'
+    if: needs.release.outputs.dispatch == 'true' && github.event.repository.private == false && github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     environment: release-dispatch
     permissions: {}
