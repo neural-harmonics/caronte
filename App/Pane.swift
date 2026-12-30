@@ -4,6 +4,8 @@ import NHWindows
 import SwiftUI
 import TerminalKit
 
+extension ShellView: NHConsumesTab {}
+
 struct Pane: View {
     @EnvironmentObject var providers: Providers
     @ObservedObject var workspace: Workspace

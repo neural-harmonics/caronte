@@ -328,7 +328,7 @@ extension Workspace {
         }
         windows[id] = window
         let host = NSHostingView(
-            rootView: DetachedTerminal(workspace: self, id: id).environmentObject(providers))
+            rootView: DetachedTerminal(workspace: self, id: id).environmentObject(providers).nhWindowFocus())
         host.safeAreaRegions = []
         // Let AppKit own the restored frame while SwiftUI measures the remounted terminal.
         host.sizingOptions = []

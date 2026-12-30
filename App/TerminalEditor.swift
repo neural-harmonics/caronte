@@ -149,8 +149,8 @@ struct TerminalEditor: View {
             }
         }.onAppear {
             request?.handler = cancel
-            nameFocused = true
         }.onDisappear { request?.handler = nil }
+            .nhWindowFocus(neutral: true)
             .preferredColorScheme(mode == "System" ? nil : mode == "Light" ? .light : .dark)
             .padding(18).frame(
                 minWidth: 560, idealWidth: 950, minHeight: 420, idealHeight: 550

@@ -52,12 +52,12 @@ import TerminalKit
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Terminal…") {
-                    workspace.controller.show(focusingContent: true)
+                    workspace.controller.show()
                     workspace.editTerminal()
                 }
                 .keyboardShortcut("n").disabled(workspace.loadFailed)
                 Button("Open SSH Shell…") {
-                    workspace.controller.show(focusingContent: true)
+                    workspace.controller.show()
                     workspace.showingSSH = true
                 }.keyboardShortcut("k", modifiers: [.command, .shift])
             }
@@ -97,7 +97,7 @@ import TerminalKit
         MenuBarExtra("Caronte", systemImage: "terminal") {
             Button("Show/Hide Drawer") { workspace.controller.toggle() }
             Button("New Terminal…") {
-                workspace.controller.show(focusingContent: true)
+                workspace.controller.show()
                 workspace.editTerminal()
             }
             .disabled(workspace.loadFailed)
