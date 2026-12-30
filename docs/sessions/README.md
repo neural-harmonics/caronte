@@ -17,6 +17,8 @@ A saved terminal holds launch settings. A session is a live shell managed on you
 
 Reopen a terminal from any group. Caronte restores the surviving panes, their split proportions and focus. After every shell exits, the next **Open** starts one fresh pane. A saved entry cannot recreate the memory of a finished process.
 
+![The Checks row shows three running panes after the detached window closes](../images/running.png)
+
 The local daemon can outlive the app. A Mac restart ends local processes. An SSH connection also depends on the network and the server. For remote jobs that must survive a broken connection, see [SSH reconnects](../ssh/README.md). Finish or stop active agent work before quitting if you need the result.
 
 ## Stop or delete a terminal

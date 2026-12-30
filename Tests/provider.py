@@ -23,7 +23,7 @@ with subprocess.Popen([helper], stdin=subprocess.PIPE, stdout=subprocess.PIPE, t
     call("initialize")
     assert len(call("tools/list")["tools"]) == 8
     assert call("tools/call", name="terminal_status", arguments=dict(pane="other"))["isError"]
-    if os.environ.get("CARONTE_DOCS"):
+    if os.environ.get("CARONTE_DOCS") or os.environ.get("CARONTE_CAPTURES"):
         call("tools/call", name="terminal_run", arguments=dict(
             command="git status --short --branch", purpose="Check the current branch and list uncommitted changes."))
         sys.exit(0)

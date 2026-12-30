@@ -28,4 +28,4 @@ Caronte keeps your saved terminals in a **drawer**. Each terminal opens as a sin
 
 [Common problems and data recovery](troubleshooting/README.md) · [Build, test and capture screenshots](developer/README.md)
 
-The screenshots show Caronte with example data for a fictional project named Beacon. Replace sample folders and hosts with your own.
+The screenshots use temporary local folders and a saved localhost entry. Choose your own folders and SSH destination as you follow along.

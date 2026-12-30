@@ -2,7 +2,8 @@
 # Run after building the Debug app. No user preferences or existing CLIs are needed.
 set -eu
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-products="$PWD/build/Build/Products/Debug"
+build=$(cd "${CARONTE_BUILD_DIR:-$PWD/build}" && pwd -P)
+products="$build/Build/Products/Debug"
 mac="$products/Caronte.app/Contents/MacOS"
 work=$(mktemp -d /private/tmp/swiftterm-check.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
@@ -10,15 +11,28 @@ for name in TerminalDaemon TerminalTools; do ln -s "$mac/$name" "$work/$name"; d
 ln -s "$products/SwiftTerm_SwiftTerm.bundle" "$work/SwiftTerm_SwiftTerm.bundle"
 ln -s "$products/NeuralHarmonicsUI_NHContentUI.bundle" "$work/NeuralHarmonicsUI_NHContentUI.bundle"
 source=Tests/workspace.swift
-if [ "${1:-}" = docs ]; then
+if [ "${1:-}" = website ] || [ "${1:-}" = docs ]; then
     [ "$#" -eq 1 ] || exit 64
     source=Tests/documentation.swift
-    export CARONTE_DOCS="${CARONTE_DOCS:-$PWD/build/documentation}"
+    export BASH_SILENCE_DEPRECATION_WARNING=1
+    if [ "$1" = docs ]; then
+        export CARONTE_DOCS="${CARONTE_DOCS:-$PWD/build/documentation}"
+        CARONTE_CAPTURES="$CARONTE_DOCS"
+        mkdir -p "$CARONTE_CAPTURES"
+    else
+        unset CARONTE_DOCS
+        mkdir -p "$PWD/build/website-captures"
+        CARONTE_CAPTURES=$(mktemp -d "$PWD/build/website-captures/run.XXXXXXXX")
+    fi
+    export CARONTE_CAPTURES
+    printf 'Captures: %s\n' "$CARONTE_CAPTURES"
+    git rev-parse HEAD > "$CARONTE_CAPTURES/revision.txt"
+    sh Tests/website-demo.sh "$work"
     shift
 else
     unset CARONTE_DOCS
 fi
-sh Tests/compile.sh "$PWD/build" "$source" "$work/test"
+sh Tests/compile.sh "$build" "$source" "$work/test"
 if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$source" = Tests/workspace.swift ]; then
     # LaunchServices gives the UI fixture a foreground application identity.
     bundle="$work/WorkspaceTests.app"

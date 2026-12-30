@@ -2,13 +2,14 @@
 
 Press **⌘,** or choose **Settings…** from the menu bar icon. Select a tab across the top and a section in the sidebar. Use the title bar to minimize, expand or restore the window. Click **×** or press **Escape** to close Settings.
 
-![Settings in light mode with Application selected and Appearance, Drawer and Shortcuts in the sidebar](../images/appearance-light.png)
+![Settings in light mode with Application selected and Appearance, Drawer, Shortcuts and Updates in the sidebar](../images/appearance-light.png)
 
 ## Application
 
 - **Appearance** changes the interface. Choose Graphite, Tide, Ember or Charcoal, set the material to Dark or Glass and select a Standard or Mini drag bar. Color mode can follow the system or stay Light or Dark.
 - **Drawer** controls presentation and display. Choose the current display or a particular monitor. Set the row height from 32 to 92 points in four-point increments and toggle live previews. The drawer’s **Rows** menu shares these preferences.
 - **Shortcuts** lets you [record a global key combination](../shortcuts/README.md) for **Show/Hide Drawer**. It starts unassigned.
+- **Updates** lets you choose Stable or Beta in signed Apple silicon releases.
 
 ## Providers
 
