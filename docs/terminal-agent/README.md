@@ -12,9 +12,11 @@ Use **⌘I** in a connected pane to ask a question about that shell. The convers
 
 Try *Which files have changed on this branch?* in a Git project. Click **Send**. To include specific context, select output and choose **Explain Selection**, choose **Explain Screen** without a selection, or use **Explain Last Command** from the pane menu. Review the attachment before sending. **Clear** removes it.
 
-![A scripted example showing the proposed git status command and the three permission choices](../images/agent-approval.png)
+![Terminal Agent below the shell with a question about changes on the current branch ready to send](../images/agent.png)
 
 A proposal shows the operation and its purpose. In this example the agent asks to run `git status --short --branch`. The command has yet to run. Check the pane, directory and exact input before deciding.
+
+![A scripted example showing the proposed git status command and the three permission choices](../images/agent-approval.png)
 
 | Decision | Scope |
 | --- | --- |

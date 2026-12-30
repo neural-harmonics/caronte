@@ -2,7 +2,7 @@
 
 With shell integration enabled, Caronte can follow the current working directory and group recent local commands with their results. This lets you check a test run after other output has scrolled past.
 
-![An expanded command block showing four passing tests, exit code zero and 1.62 seconds of elapsed time](../images/command-blocks.png)
+![An expanded command block showing three passing checks, exit code zero and actions to explain, copy or rerun the command](../images/command-blocks.png)
 
 ## Try a command block
 

@@ -2,7 +2,7 @@
 
 Caronte runs your Mac’s OpenSSH client in a local terminal. You can start a saved SSH terminal in the background and open it whenever you need to interact with the server.
 
-![A search for staging showing Start next to a stopped SSH destination and Open on the right](../images/ssh-start.png)
+![A search for ssh showing the saved localhost destination and its Start action](../images/ssh-start.png)
 
 ## Save a destination
 
@@ -10,11 +10,13 @@ Caronte runs your Mac’s OpenSSH client in a local terminal. You can start a sa
 2. Enter an OpenSSH alias or a destination such as `alex@staging.example.com`. Replace this example with a host you use. Put port, identity and jump-host options in your Mac’s OpenSSH configuration and enter the alias here.
 3. Click **Add Host**. Saving a host is local. The connection starts when you launch a shell.
 
-![SSH Hosts settings with two example destinations, Open SSH Shell and Forget Host controls](../images/ssh-hosts.png)
+![SSH Hosts settings with localhost, Open SSH Shell and Forget Host controls](../images/ssh-hosts.png)
 
 Press **⌘N** and select the SSH host to name the terminal and configure its appearance. For a normal interactive login, keep the directory at `~` and leave the shell and startup command empty.
 
 For a quick connection, press **⇧⌘K**, enter the destination and directory and choose **Connect**. **Open SSH Shell** in Settings also creates a new terminal. To return to an existing one, choose **Open** on its drawer row.
+
+![Open SSH Shell with fields for the SSH alias or user and host, and the remote directory](../images/ssh-connect.png)
 
 ## Start and sign in
 
@@ -27,7 +29,7 @@ For a quick connection, press **⇧⌘K**, enter the destination and directory a
 
 For a normal login Caronte uses `/usr/bin/ssh -tt -- destination`. OpenSSH handles configuration, host keys and authentication. Caronte installs no software on the server.
 
-Enter an absolute remote directory such as `/srv/beacon` manually. A custom directory, shell or startup command adds a quoted remote command and requires a POSIX-compatible login shell. Direct SSH provides neither remote folder browsing nor local-style command tracking. A new split opens its own connection.
+Enter an absolute remote directory such as `/var/log` manually. A custom directory, shell or startup command adds a quoted remote command and requires a POSIX-compatible login shell. Direct SSH provides neither remote folder browsing nor local-style command tracking. A new split opens its own connection.
 
 ## Forget a host or recover a connection
 
