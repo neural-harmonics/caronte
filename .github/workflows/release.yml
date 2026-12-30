@@ -54,8 +54,27 @@ jobs:
       (github.event_name != 'pull_request' && github.ref_type == 'branch'))
     uses: neural-harmonics/nh-ci/.github/workflows/macos-app.yml@main
 
+  notes:
+    needs: tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      body: ${{ steps.generate.outputs.notes }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: generate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNSIGNED_TAG: ${{ vars.CARONTE_UNSIGNED_BETA_TAG }}
+        run: python3 -I ReleaseNotes/generate.py
+
   release:
-    needs: [tag, binary]
+    needs: [tag, binary, notes]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     outputs:
@@ -78,6 +97,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ needs.tag.outputs.channel }}
+          NOTES: ${{ needs.notes.outputs.body }}
           UNSIGNED_TAG: ${{ vars.CARONTE_UNSIGNED_BETA_TAG }}
           PUBLIC_REPO: ${{ !github.event.repository.private }}
         run: |
@@ -103,6 +123,8 @@ jobs:
               *) echo "::error::Release requires repository write access"; exit 1 ;;
             esac
           done
+          test -n "$NOTES"
+          printf '%s' "$NOTES" > "$RUNNER_TEMP/notes.md"
           if [[ "$visibility" == public ]]; then
             test "$PUBLIC_REPO" = true
             existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
@@ -121,12 +143,12 @@ jobs:
               test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
               gh release create "$tag" "$asset" SHA256SUMS "${flags[@]}" \
                 --repo "$GITHUB_REPOSITORY" --title "Caronte $tag (unsigned beta)" \
-                --notes "Apple silicon test build from $GITHUB_SHA. Ad hoc signed without Developer ID or notarization. macOS may block launch. Automatic updates are disabled."
+                --notes-file "$RUNNER_TEMP/notes.md"
               exit 0
             fi
             if [[ -z "$existing" ]]; then
               gh release create "$tag" --repo "$GITHUB_REPOSITORY" "${flags[@]}" --draft \
-                --title "Caronte $tag" --notes "Caronte ${tag#v} for Apple silicon."
+                --title "Caronte $tag" --notes-file "$RUNNER_TEMP/notes.md"
             else
               test "$existing" = true
             fi
