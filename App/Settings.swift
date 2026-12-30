@@ -445,7 +445,7 @@ private struct SSHHostSection: View {
             try workspace.saveShell(
                 Shell(remote: host, folder: "~", executable: "", integration: false, notifications: false),
                 original: nil)
-            workspace.controller.show()
+            workspace.controller.show(focusingContent: true)
         } catch { problem = error.localizedDescription }
     }
 

@@ -178,7 +178,7 @@ struct PaneToolbar: View {
     }
 
     private func openSSH() {
-        workspace.controller.show()
+        workspace.controller.show(focusingContent: true)
         workspace.showingSSH = true
     }
 

@@ -220,7 +220,7 @@ struct TerminalEditor: View {
                 }
             }
             dismiss()
-            if original == nil { workspace.controller.show() }
+            if original == nil { workspace.controller.show(focusingContent: true) }
         } catch { problem = error.localizedDescription }
     }
 }

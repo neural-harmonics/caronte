@@ -112,6 +112,42 @@ import TerminalKit
         window.makeKeyAndOrderFront(nil)
         app.activate()
         wait("active desktop and key drawer") { app.isActive && window.isKeyWindow && window.level == .floating }
+        wait("initial drawer without a focused control") { window.firstResponder === window }
+        let shell = a.view!
+        precondition(window.makeFirstResponder(shell))
+        workspace.controller.hide()
+        workspace.controller.show()
+        wait("reopened drawer without a focused control") { window.isKeyWindow && window.firstResponder === window }
+        precondition(a.hasControl && a.view === shell)
+        let point = shell.convert(NSPoint(x: shell.bounds.midX, y: shell.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            app.sendEvent(NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        precondition(window.firstResponder === shell)
+        workspace.controller.show()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        precondition(window.firstResponder === shell)
+        workspace.saved.shelf = true
+        for style in NHDragBarStyle.allCases {
+            UserDefaults.standard.set(style.rawValue, forKey: "dragBarStyle")
+            for presentation in NHDrawerPresentation.allCases {
+                UserDefaults.standard.set(presentation.rawValue, forKey: "drawerPresentation")
+                RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+                workspace.controller.toggle()
+                precondition(!window.isVisible)
+                workspace.controller.toggle()
+                wait("key shelf") { window.isKeyWindow }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+                precondition(window.firstResponder === window, "Focused shelf control in \(style) \(presentation)")
+            }
+        }
+        try workspace.open(.init("terminal", first))
+        wait("explicit terminal focus") { window.firstResponder === shell }
+        print("PASS neutral shelf in both toolbar styles and all four layouts")
+        print("PASS neutral opening and reopening, visible drawer retains shell focus")
         workspace.detach(providers)
         wait("detached owner") { a.view?.window === workspace.terminalWindow && workspace.detached }
         checkFocus(workspace.terminalWindow!)
