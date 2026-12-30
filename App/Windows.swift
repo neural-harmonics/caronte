@@ -241,7 +241,7 @@ extension Workspace {
         }
         window.performClose(nil)
         try open(resource)
-        controller.show()
+        controller.show(focusingContent: true)
     }
 
     func editTerminal(_ shell: Shell = Shell()) {
