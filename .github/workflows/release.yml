@@ -97,6 +97,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ needs.tag.outputs.channel }}
+          EXPECTED_KEY: ${{ vars.CARONTE_SPARKLE_PUBLIC_KEY }}
           NOTES: ${{ needs.notes.outputs.body }}
           UNSIGNED_TAG: ${{ vars.CARONTE_UNSIGNED_BETA_TAG }}
           PUBLIC_REPO: ${{ !github.event.repository.private }}
@@ -131,12 +132,12 @@ jobs:
               --jq ".[] | select(.tag_name == \"$tag\") | .draft")
             unsigned=false
             if [[ "$CHANNEL" == beta && "$tag" == "${UNSIGNED_TAG:-}" ]]; then unsigned=true; fi
-            python3 - "$asset" "$unsigned" <<'PY'
-          import plistlib, sys, zipfile
+            python3 - "$asset" "$EXPECTED_KEY" <<'PY'
+          import base64, plistlib, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as archive:
               info = plistlib.loads(archive.read("Caronte.app/Contents/Info.plist"))
-              if (info["SUPublicEDKey"] == "") != (sys.argv[2] == "true"):
-                  raise SystemExit("Build and publication modes disagree")
+              if info["SUPublicEDKey"] != sys.argv[2] or len(base64.b64decode(sys.argv[2], validate=True)) != 32:
+                  raise SystemExit("Invalid Sparkle public key")
           PY
             if [[ "$unsigned" == true ]]; then
               test -z "$existing"

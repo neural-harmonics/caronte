@@ -94,10 +94,9 @@ runs:
           if [[ "$VERSION" == "$GITHUB_REF_NAME" && "$GITHUB_REF_NAME" == *-beta.* ]]; then
             numeric=${VERSION#v}
             echo "VERSION=${numeric%%-*}" >> "$GITHUB_ENV"
-            echo 'PUBLIC_KEY=' >> "$GITHUB_ENV"
-          else
-            test -n "$PUBLIC_KEY"
+            echo 'AD_HOC_BETA=true' >> "$GITHUB_ENV"
           fi
+          test -n "$PUBLIC_KEY"
       - name: Build the Apple silicon app
         working-directory: caronte
         shell: bash
@@ -109,7 +108,7 @@ runs:
           args=(-project CaronteApp.xcodeproj -scheme CaronteApp -derivedDataPath "$PWD/build"
                 -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile
                 -skipPackagePluginValidation)
-          if [[ "$GITHUB_REF_TYPE" == tag && -z "$PUBLIC_KEY" ]]; then
+          if [[ "$GITHUB_REF_TYPE" == tag && "${AD_HOC_BETA:-}" == true ]]; then
             args+=(ENABLE_HARDENED_RUNTIME=NO)
           fi
           xcodebuild "${args[@]}" -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
