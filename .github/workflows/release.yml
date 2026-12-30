@@ -79,7 +79,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ needs.tag.outputs.channel }}
           UNSIGNED_TAG: ${{ vars.CARONTE_UNSIGNED_BETA_TAG }}
-          RELEASE_OWNER: ${{ vars.RELEASE_OWNER }}
           PUBLIC_REPO: ${{ !github.event.repository.private }}
         run: |
           set -euo pipefail
@@ -92,10 +91,20 @@ jobs:
           test "$remote" = "$GITHUB_SHA"
           flags=(--verify-tag)
           if [[ "$CHANNEL" == beta ]]; then flags+=(--prerelease --latest=false); fi
+          set -euo pipefail
+          for login in "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR"; do
+            if [[ "$GITHUB_REPOSITORY" == neural-harmonics/nh-deployment && "$login" == *'[bot]' && "$login" == "${DISPATCH_BOT:-}" ]]; then
+              continue
+            fi
+            [[ "$login" =~ ^[a-zA-Z0-9_-]+$ ]] || exit 1
+            permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" --jq 'select(.user.type == "User") | .permission')
+            case "$permission" in
+              admin|write) ;;
+              *) echo "::error::Release requires repository write access"; exit 1 ;;
+            esac
+          done
           if [[ "$visibility" == public ]]; then
             test "$PUBLIC_REPO" = true
-            test "$GITHUB_ACTOR" = "$RELEASE_OWNER"
-            test "$GITHUB_TRIGGERING_ACTOR" = "$RELEASE_OWNER"
             existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
               --jq ".[] | select(.tag_name == \"$tag\") | .draft")
             unsigned=false
@@ -137,6 +146,22 @@ jobs:
     environment: release-dispatch
     permissions: {}
     steps:
+      - name: Recheck release permissions before dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for login in "$GITHUB_ACTOR" "$GITHUB_TRIGGERING_ACTOR"; do
+            if [[ "$GITHUB_REPOSITORY" == neural-harmonics/nh-deployment && "$login" == *'[bot]' && "$login" == "${DISPATCH_BOT:-}" ]]; then
+              continue
+            fi
+            [[ "$login" =~ ^[a-zA-Z0-9_-]+$ ]] || exit 1
+            permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" --jq 'select(.user.type == "User") | .permission')
+            case "$permission" in
+              admin|write) ;;
+              *) echo "::error::Release requires repository write access"; exit 1 ;;
+            esac
+          done
       - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
         id: hub
         with:
