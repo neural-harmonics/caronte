@@ -13,6 +13,12 @@ A **profile** combines terminal colors, font, cursor, scrollback and command-blo
 
 Caronte includes Development, Monitoring and Paper profiles. You must keep at least one profile. Before removing a profile, change any terminal or pane assigned to it.
 
+Switch profiles in the same pane to compare the built-in palettes. The shell and its output stay in place.
+
+| Development · Midnight | Monitoring · Evergreen | Paper · Paper |
+| --- | --- | --- |
+| ![Checks on charcoal](../images/midnight.png) | ![Checks on deep green](../images/evergreen.png) | ![Checks on cream](../images/paper.png) |
+
 ## Decide where a change belongs
 
 | Scope | How it works |
@@ -28,7 +34,7 @@ For example, choose Development for the terminal, enlarge its font and assign Mo
 
 Open **Settings → Terminal → Color Themes**. Use the arrow keys to preview a theme against sample output. Drag the divider to give the list or preview more room. The strip below the preview shows the 16 normal and bright ANSI colors.
 
-![Caronte Color Themes with the Midnight preview, favorite stars, installed checkmarks and the saved schemes folder](../images/color-themes.png)
+![The built-in Midnight, Evergreen and Paper themes with a preview of Midnight and its ANSI colors](../images/color-themes.png)
 
 A checkmark identifies an installed theme. A star adds a theme to **Favorites** even before you install it. Search and Favorites work together. Click **Install theme** to keep a palette on your Mac, then **Apply to profile…** to change a shared profile. Previewing a row leaves your terminals alone.
 
@@ -44,7 +50,7 @@ Caronte supports one public HTTPS repository at a time. Only **Color Themes** ma
 4. Select **schemes** for this example. You can also choose a nested folder or **Repository root** when available. The catalog includes files directly inside the chosen folder.
 5. Click **Save**. The entire folder becomes available for offline browsing. Install individual themes as needed. **Cancel** leaves your saved collection unchanged.
 
-![The repository sheet after Connect, waiting for a folder selection before enabling Save](../images/theme-repository.png)
+![The Theme repository sheet with a Git URL field and Connect button](../images/theme-repository.png)
 
 If you already have a file on your Mac, choose **Import…** and select an `.itermcolors` file up to 1 MB. This installs the theme locally. Use **Apply to profile…** to assign it.
 

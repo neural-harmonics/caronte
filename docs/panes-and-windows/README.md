@@ -2,15 +2,17 @@
 
 One saved terminal can hold several independent shells. The drawer lists the terminal once, even when it contains many panes.
 
-![Beacon with a development shell, a monitoring pane and a service check sharing one window](../images/workspace.png)
+![Checks docked below the drawer tabs with a log stream and file counts on the right](../images/docked.png)
 
 The toolbar below the drawer tabs moves into the title bar when you detach a terminal. Split, Find and Terminal Agent act on the focused pane. In a split layout, the accent line marks that pane and each caption has its own profile and **…** menus.
+
+Caronte uses Metal to draw visible terminal panes on supported Macs. If Metal is unavailable, it falls back to Core Graphics automatically.
 
 ## Build a three-pane layout
 
 1. Press **⌘D** to split the first pane to the right.
 2. In the right pane, choose the **Monitoring** profile from its header. Run a log viewer there.
-3. Press **⇧⌘D** to split down. Use the bottom pane for service checks. Assign **Development** to that pane if you want to distinguish it from the log.
+3. Press **⇧⌘D** to split down. Use the bottom pane to inspect files with `ls -1`. Assign **Development** to that pane if you want to distinguish it from the log.
 4. Drag the dividers to adjust proportions. Click inside a pane or use **⌥⌘** with an arrow key to focus a neighbor.
 
 New splits use the same host, skip the saved startup command and inherit the source pane’s profile unless you choose another one. If Caronte knows the current local folder and it still exists, the new pane starts there. Otherwise it uses the configured directory.

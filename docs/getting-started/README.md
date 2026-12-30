@@ -5,10 +5,10 @@ Start with a local shell on macOS 14 or later. If you have the source checkout, 
 ## Create a workspace
 
 1. Open Caronte and press **⌘N**. The menu bar terminal icon also offers **New Terminal**.
-2. Enter a name such as *Beacon*. Choose **This Mac** and use **Browse…** to select a folder that exists on your Mac.
+2. Enter a name such as *Checks*. Choose **This Mac** and use **Browse…** to select a folder that exists on your Mac.
 3. Keep the suggested shell and leave **Startup command** empty for an interactive prompt. Choose **Create and open**.
 
-![New Terminal with a local project, zsh, color controls, shell integration and a live preview](../images/new-terminal.png)
+![New Terminal with the Checks folder, zsh, color controls, shell integration and a live preview](../images/new-terminal.png)
 
 ## See what survives a window close
 

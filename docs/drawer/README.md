@@ -2,7 +2,7 @@
 
 Use the drawer to find a terminal, check progress or start a shell while you stay on the list. Select **Terminals** for the full library or a group tab to narrow the list.
 
-![Beacon group with colored tabs, a live preview, local and SSH rows, search and row actions](../images/drawer.png)
+![Terminals with Local and Remote group tabs, three running shells and a stopped SSH entry](../images/drawer.png)
 
 ## Set up a project group
 
@@ -24,9 +24,9 @@ Search across all groups by terminal name, host, folder or group name. **⇧⌘[
 
 ## Fit the drawer to your screen
 
-Use **Rows** to adjust row height and live previews across groups. Hover over a preview to inspect output without taking control. Turn previews off when sharing a display that may contain private output.
+In the top-right corner, click the list icon (**Rows**) to adjust row height and live previews across groups. Hover over a preview to inspect output without taking control. Turn previews off when sharing a display that may contain private output.
 
-Choose **Center**, **Compact**, **Left Side** or **Right Side** under **Layout**. Drag the header to reposition the drawer. Double-click it to reset placement. Caronte remembers layouts separately on each display.
+Click the three-column icon (**Workspace layout**) beside **Rows** and choose **Center**, **Compact**, **Left Side** or **Right Side**. Drag the header to reposition the drawer. Double-click it to reset placement. Caronte remembers layouts separately on each display.
 
 In **Compact**, terminals appear side by side in the library and in each group. Widen the drawer to fit more cards across or narrow it to return to one column. The other layouts keep one terminal per row.
 

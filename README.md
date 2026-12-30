@@ -2,11 +2,11 @@
 
 ![The Crossing — A gold terminal prompt above the Caronte wordmark. Charon steers a ferry toward a golden gateway, leaving a glowing teal wake.](docs/images/caronte-banner.webp)
 
-**A native macOS terminal for local shells and SSH sessions.** Keep a build, a log stream and a service check together in one saved terminal. Close its window, come back through any project group, and pick up the shells that are still running.
+**A native macOS terminal for local shells and SSH sessions.** Run checks, follow a log and inspect files side by side. Caronte uses Metal for GPU-accelerated rendering on supported Macs. Close the window and reopen it from the drawer to return to the same running shells.
 
-[Get started](docs/getting-started/README.md) · [User guides](docs/README.md) · [Shortcuts](docs/shortcuts/README.md) · [Build from source](docs/developer/README.md)
+[Caronte website](https://caronte.neural-harmonics.com/) · [Get started](docs/getting-started/README.md) · [User guides](docs/README.md) · [Shortcuts](docs/shortcuts/README.md) · [Build from source](docs/developer/README.md)
 
-![One Beacon terminal with test results on the left, live access logs above a service health check on the right, and two pane profiles](docs/images/workspace.png)
+![Checks in a detached window with Git and three passing checks on the left, a green log pane above a file listing on the right](docs/images/workspace.png)
 
 ## Your first terminal
 
@@ -20,9 +20,9 @@ Caronte runs on macOS 14 or later. Local shells work without an AI provider or a
 
 ## Start work from the drawer
 
-![Beacon group with a live preview for a running build terminal and Start actions for local and SSH terminals](docs/images/drawer.png)
+![Local and Remote tabs above previews of Checks, Files and Logs and a Start action for SSH](docs/images/drawer.png)
 
-Group related terminals, search by name or location, and put frequent destinations on the tab bar. A terminal linked to several groups still has one window. Hover for a live preview or use a global shortcut to bring the drawer over another app.
+Group related terminals, search by name or location, and put frequent destinations on the tab bar. A terminal linked to several groups still has one window. Use **Rows** to adjust preview size and **Workspace layout** to place the drawer at the side of your screen. Assign a global shortcut to bring it over another app.
 
 **Start** launches a stopped local or SSH terminal in the background. **Open** brings the session into view, including any login prompt. For SSH, Caronte uses the Mac’s OpenSSH client and installs nothing on the server.
 
@@ -34,13 +34,13 @@ Group related terminals, search by name or location, and put frequent destinatio
 - **Follow a command.** Search scrollback, expand tracked output, check elapsed time and exit status, or get a notification when a long local command finishes. [Command tracking](docs/command-tracking/README.md)
 - **Control the lifetime of a session.** Keep shells running through an app relaunch, stop all panes of a terminal, or delete the saved entry. Caronte checks the affected sessions before stopping them. [Session management](docs/sessions/README.md)
 
-![An expanded test command with its output, exit status, duration and actions to explain, copy or run again](docs/images/command-blocks.png)
+![An expanded check script with its output, exit status, duration and actions to explain, copy or run again](docs/images/command-blocks.png)
 
 ## Ask about the shell in front of you
 
 Press **⌘I** to open Terminal Agent in the current pane. Ask Claude or Codex to explain selected text, inspect a failure or propose a command. Review the operation, allow it once, grant that capability for the pane’s agent session or deny it. Review and revoke grants in **Session permissions**.
 
-![Terminal Agent asking for permission to run git status in the Beacon pane](docs/images/agent-approval.png)
+![A scripted Terminal Agent request to run git status in the Checks pane](docs/images/agent-approval.png)
 
 [Set up Terminal Agent](docs/terminal-agent/README.md) · [Review provider settings](docs/settings/README.md)
 
@@ -48,7 +48,7 @@ Press **⌘I** to open Terminal Agent in the current pane. Ask Claude or Codex t
 
 Give monitoring panes a distinct color theme, set a larger font for a presentation, or change one terminal without changing the shared profile. Import an iTerm color file or connect a public Git repository. Choose a folder, preview its themes offline and install just the ones you like. Star favorites and use **Refresh** to update linked colors in running panes. The drawer has its own themes, materials, light and dark modes, row sizes and per-display layouts.
 
-![Caronte’s theme browser with installed themes, starred favorites, a terminal preview and the ANSI palette](docs/images/color-themes.png)
+![Midnight, Evergreen and Paper in the theme browser, with a Midnight preview and ANSI palette](docs/images/color-themes.png)
 
 [Profiles and themes](docs/profiles-and-themes/README.md) · [Settings](docs/settings/README.md) · [Troubleshooting and recovery](docs/troubleshooting/README.md)
 
@@ -63,7 +63,7 @@ xcodebuild -scheme CaronteApp -configuration Debug \
 open build/Build/Products/Debug/Caronte.app
 ```
 
-The [developer guide](docs/developer/README.md) covers package setup, verification and reproducing the screenshots. The examples show a fictional project called Beacon.
+The [developer guide](docs/developer/README.md) covers package setup, verification and reproducing the screenshots.
 
 ## External software
 

@@ -70,11 +70,23 @@ sh Tests/workspace.sh Codex
 sh Tests/workspace.sh docs
 ```
 
-The capture fixture opens native views in a temporary workspace and writes PNG files to `build/documentation/`. Set `CARONTE_DOCS` to choose another output directory. The fixture uses a fictional Beacon project, example SSH destinations, sample terminal output and a scripted approval request. It runs local shells without contacting a real SSH host or AI provider.
+Run this in a graphical session on macOS 14.4 or later. For a hub build, set `CARONTE_BUILD_DIR=../nh-deployment/.build/caronte`. The guides and website share [one capture fixture](../../Tests/documentation.swift) and [a disposable shell workspace](../../Tests/website-demo.sh). The docs run adds the terminal editor, pane menu, host settings, light appearance, compact theme browser and repository sheet. It writes to `build/documentation/` unless you set `CARONTE_DOCS`. The default run contacts neither an SSH host nor an AI provider.
 
-To include the Git example, run `CARONTE_THEME_EXAMPLE=1 sh Tests/workspace.sh docs`. This opt-in run connects to the public iTerm2 Color Schemes repository in the disposable workspace. It captures the theme browser, compact layout and folder selection sheet. Available themes and counts depend on the repository revision.
+To include the Git example, run `CARONTE_THEME_EXAMPLE=1 sh Tests/workspace.sh docs`. This opt-in run connects to the public iTerm2 Color Schemes repository in the disposable workspace. It captures the folder picker in place of the empty URL form. Available folders and counts depend on the repository revision.
 
 Review the captures at full size, especially pane boundaries, text, the popup menu and the absence of personal information. Copy the reviewed images into `docs/images/` with their existing names. The separate `CARONTE_CAPTURE_DIR` variable on the regular desktop test records diagnostic views for layout checks.
+
+### Capture the website
+
+Use a graphical session on macOS 14.4 or later. After a Debug build, run `sh Tests/workspace.sh website` from the Caronte checkout. For a hub build, use:
+
+```sh
+CARONTE_BUILD_DIR=../nh-deployment/.build/caronte sh Tests/workspace.sh website
+```
+
+The fixture creates disposable Checks, Files and Logs directories. It runs local commands in the app, verifies Metal in the visible panes and uses ScreenCaptureKit to photograph its own windows. The agent approval uses the scripted provider. The SSH screens show a saved localhost destination before login.
+
+Each run writes native PNGs, a contact sheet, a log, the app revision and `details.json` under `build/website-captures/`. Review the full-size PNGs before copying the selected files to the website. Copy `details.json` with the images so the scroll animation can reveal the command block and approval panel using their measured positions.
 
 ## Continuous integration and tagged releases
 
