@@ -434,10 +434,14 @@ import TerminalKit
     }
     UserDefaults.standard.set(true, forKey: "drawerAboveApps")
     wait("pinned drawer") { window.level == .floating }
-    let drawerHadFocus = app.isActive && window.isKeyWindow
     workspace.detach(providers)
     wait("detached owner") { runtime?.view?.window === workspace.terminalWindow && workspace.detached }
     let firstWindow = workspace.terminalWindow!
+    if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
+        // Only the foreground fixture can require a key window above the pinned drawer.
+        wait("detached terminal responder") { firstWindow.firstResponder === a.view }
+        print("PASS detached terminal responder")
+    }
     for size in NHDragBarStyle.allCases {
         UserDefaults.standard.set(size.rawValue, forKey: "dragBarStyle")
         try checkToolbar(firstWindow, detached: true, name: "detached-" + size.rawValue)
@@ -455,11 +459,6 @@ import TerminalKit
         precondition(a.hasControl)
     }
     if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
-        if drawerHadFocus || app.isActive {
-            checkFocus(firstWindow)
-        } else if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != "true" {
-            print("SKIP foreground and keyboard focus because the fixture is inactive")
-        }
         let original = firstWindow.frame
         precondition(firstWindow.minSize == NSSize(width: 580, height: 420), "min \(firstWindow.minSize), content \(firstWindow.contentMinSize)")
         firstWindow.setFrame(NSRect(origin: original.origin, size: firstWindow.minSize), display: true)
