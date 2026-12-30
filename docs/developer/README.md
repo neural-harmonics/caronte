@@ -34,7 +34,7 @@ sh Tests/run.sh
 ```
 
 - The loopback fixture uses temporary keys and a local SSH server to check a real login with no remote command. It also checks bundle contents and rejection of legacy helper requests.
-- The desktop fixture uses the Debug app module, a temporary home, the bundled daemon and scripted providers. It covers library migration and recovery, drawer previews, splits, shortcuts, profile persistence, window sizing, agent permissions, shell lifetime and shutdown. GitHub Actions launches the fixture as a foreground app and requires the keyboard-focus checks. Local runs report a skip when the fixture is inactive.
+- The desktop fixture uses the Debug app module, a temporary home, the bundled daemon and scripted providers. It covers library migration and recovery, drawer previews, splits, shortcuts, profile persistence, window sizing, agent permissions, shell lifetime and shutdown. Before pushing, run the full suite on an unlocked desktop. It launches an isolated foreground app and requires the pinned drawer to transfer keyboard focus to the detached terminal. The server runs the workspace tests with a logged-in macOS session that may be locked. It checks the pinned drawer level and the terminal first responder without requiring the app to be active.
 - The automated update fixture runs `python3 -B Tests/local_update.py --check` to install a signed update on loopback, verify the installed app and confirm its relaunch.
 - The desktop SSH check uses a simulated password prompt in a real local pseudo-terminal. It checks **Start**, duplicate prevention, **Open** on the same session, unavailable hosts and retry after exit. This check needs no real account.
 
@@ -90,7 +90,7 @@ Each run writes native PNGs, a contact sheet, a log, the app revision and `detai
 
 ## Continuous integration and tagged releases
 
-The [Caronte workflow](../../.github/workflows/release.yml) runs on pushes to `main`, pull requests and manual branch runs. It builds Debug, runs `Tests/run.sh` and compiles Release. Only a valid version tag push packages and uploads the app for publication.
+The [Caronte workflow](../../.github/workflows/release.yml) runs on pushes to `main`, pull requests and manual branch runs. It builds Debug, runs `sh Tests/run.sh --ci` and compiles Release. Only a valid version tag push packages and uploads the app for publication.
 
 After pushing the app and lock, preview a tag from nh-deployment with `./nh tag caronte v1.0.0-beta.1 --push --dry-run`. Remove `--dry-run` only for an authorized release. A private checkout publishes a private arm64 ZIP and SHA256SUMS with updates disabled.
 

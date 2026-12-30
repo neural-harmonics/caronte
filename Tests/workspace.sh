@@ -33,7 +33,9 @@ else
     unset CARONTE_DOCS
 fi
 sh Tests/compile.sh "$build" "$source" "$work/test"
-if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$source" = Tests/workspace.swift ]; then
+if [ "${1:-}" = --foreground ] && [ "$source" = Tests/workspace.swift ]; then
+    [ "$#" -eq 1 ] || exit 64
+    shift
     # LaunchServices gives the UI fixture a foreground application identity.
     bundle="$work/WorkspaceTests.app"
     bin="$bundle/Contents/MacOS"
@@ -50,7 +52,7 @@ if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$source" = Tests/workspace.swift ]; th
 </dict></plist>
 EOF
     open -nW --stdout "$work/stdout" --stderr "$work/stderr" \
-        --env GITHUB_ACTIONS=true --env "HOME=$work/focus" \
+        --env "HOME=$work/focus" \
         --env "CFFIXED_USER_HOME=$work/focus" --env "ZDOTDIR=$work/focus" \
         "$bundle" --args "$work/focus" -mode System --focus-only
     cat "$work/stdout"
