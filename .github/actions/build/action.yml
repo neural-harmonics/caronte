@@ -108,8 +108,11 @@ runs:
           args=(-project CaronteApp.xcodeproj -scheme CaronteApp -derivedDataPath "$PWD/build"
                 -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile
                 -skipPackagePluginValidation)
-          if [[ "$GITHUB_REF_TYPE" == tag && "${AD_HOC_BETA:-}" == true ]]; then
-            args+=(ENABLE_HARDENED_RUNTIME=NO)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            args+=(CARONTE_RELEASE_TAG="$GITHUB_REF_NAME")
+            if [[ "${AD_HOC_BETA:-}" == true ]]; then
+              args+=(ENABLE_HARDENED_RUNTIME=NO)
+            fi
           fi
           xcodebuild "${args[@]}" -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGN_IDENTITY=- MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="${PUBLIC_KEY:-}" build
@@ -132,6 +135,7 @@ runs:
             test ! -e "$app/Contents/Resources/Remote/$payload"
           done
           test "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")" = "$PUBLIC_KEY"
+          test "$(plutil -extract CaronteReleaseTag raw "$app/Contents/Info.plist")" = "$GITHUB_REF_NAME"
           codesign --verify --deep --strict "$app"
           version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
           test "$version" = "$VERSION"
