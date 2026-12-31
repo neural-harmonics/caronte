@@ -12,6 +12,8 @@ With shell integration enabled, Caronte can follow the current working directory
 4. Run `seq 1 1500` and then `pwd`. Both results stay open above the prompt. Scroll up to read earlier lines. The command header stays at the top until the next header pushes it away. Select **↓ Latest** to follow the end again.
 5. Run another long command. Results that move entirely above the pane fold into compact headers, including results you reopened. Scroll up to see them and click a header to reopen its output. Newer results below the pane stay open. Right-click any header for **Collapse All** or **Expand All**.
 
+In **Edit Terminal…**, switch **Command blocks** on or off and choose **Save**. The change applies immediately to every tracked pane in this terminal, including panes with their own profiles. Reset the switch to follow each pane’s profile again. The preview uses sample results and runs no commands.
+
 The pane keeps complete commands in chronological order within its profile’s scrollback limit. Folding output changes the scrollbar without freeing history. If the newest result exceeds the limit, Caronte keeps its last lines. A green check means success. A failed command shows its exit code. Interactive programs use the live terminal grid.
 
 History stays in memory by default. **Settings → Terminal → Defaults → Cache large command outputs on disk** lets Caronte move large results into encrypted temporary files. Turning it off brings cached output back into memory. The cache ends with the session or the app. After a relaunch, the daemon can replay up to 24 recent commands with limited text.

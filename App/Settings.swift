@@ -438,8 +438,8 @@ private struct ProfileEditor: View {
     @AppStorage("terminalBlocks") private var blocks = false
 
     private var previewHeight: CGFloat {
-        let transcript = max(100, CGFloat(profile.points) * 4 + 24)
-        return transcript + ((profile.blocks ?? blocks) ? 120 : 0)
+        let lines: CGFloat = (profile.blocks ?? blocks) ? 14 : 4
+        return min(340, max(100, CGFloat(profile.points) * lines + 24))
     }
 
     var body: some View {

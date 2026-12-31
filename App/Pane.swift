@@ -109,7 +109,7 @@ struct Pane: View {
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .inlineCommandHistory(link: link, style: style,
-            enabled: shell.remote == nil && (style.profile.blocks ?? blocks),
+            enabled: shell.tracksCommands && link.shellIntegrationEnabled != false && (style.profile.blocks ?? blocks),
             cacheLargeResults: cacheOutput, focus: focus)
         .overlay { TerminalFindBar(find: link.finder) }
     }
@@ -275,7 +275,7 @@ struct PaneToolbar: View {
 extension Workspace {
     func editOwner(of id: UUID) {
         guard let owner = saved.owner(of: id), let shell = saved.shells[owner.terminalID] else { return }
-        editTerminal(shell)
+        editTerminal(shell, pane: id)
     }
 
     // Resolve at click time. The keyboard focus may still be in another pane.

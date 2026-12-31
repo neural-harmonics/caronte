@@ -41,6 +41,7 @@ struct Shell: Codable, Identifiable, Equatable, NHTerminalOverrides {
     var notifications: Bool? = UserDefaults.standard.bool(forKey: "terminalDefaultNotifications")
     var startupCommand: String?
     var bookmark: Data?
+    var tracksCommands: Bool { remote == nil && unavailableHost == nil && integration != false }
     var title: String {
         name ?? unavailableHost ?? remote?.destination ?? (executable as NSString).lastPathComponent
     }
@@ -287,10 +288,10 @@ struct SavedWorkspace: Codable {
         let state =
             layouts.first { $0.tree.terminals.contains(id) }?.state(id) ?? TerminalPaneState(terminal: id)
         let config = legacyPanes?[id] ?? shells[state.terminal]
-        var profile =
-            profiles.first { $0.id == (state.profile ?? config?.defaultProfile) } ?? profiles[0]
-        if state.profile == nil, let shell = config {
-            profile = shell.applyingOverrides(to: profile)
+        let explicit = profiles.first { $0.id == state.profile }
+        var profile = explicit ?? profiles.first { $0.id == config?.defaultProfile } ?? profiles[0]
+        if let shell = config {
+            profile = shell.applyingOverrides(to: profile, explicitProfile: explicit != nil)
         }
         profile.points = min(48, max(8, profile.points + state.zoom))
         return PaneStyle(
@@ -627,6 +628,12 @@ struct SavedWorkspace: Codable {
         if original == nil {
             runtimes[shell.id] = PaneRuntime()
             if navigate { drawer?.open(.init("terminal", shell.id)) }
+        } else if let layout = saved.layout(for: shell.id) {
+            // A hidden pane can still receive commands from a running agent.
+            for id in layout.tree.terminals {
+                guard let link = runtimes[id]?.link, let pane = saved.paneShell(id) else { continue }
+                configureHistory(id, shell: pane, link: link)
+            }
         }
     }
 
@@ -659,15 +666,18 @@ struct SavedWorkspace: Codable {
         objectWillChange.send()
     }
 
+    private func configureHistory(_ id: UUID, shell: Shell, link: ShellConnection) {
+        let profile = saved.style(id).profile
+        let enabled = profile.blocks ?? UserDefaults.standard.bool(forKey: "terminalBlocks")
+        link.configureCommandHistory(
+            enabled: shell.tracksCommands && link.shellIntegrationEnabled != false && enabled,
+            scrollback: profile.scrollback, cacheLargeResults: UserDefaults.standard.bool(forKey: "cacheCommandOutput"))
+    }
+
     private func connect(_ id: UUID, _ runtime: PaneRuntime, freshOnly: Bool = false) {
         guard let shell = saved.paneShell(id) else { return }
         let link = runtime.link
-        if shell.remote == nil {
-            let profile = saved.style(id).profile
-            link.configureCommandHistory(
-                enabled: profile.blocks ?? UserDefaults.standard.bool(forKey: "terminalBlocks"),
-                scrollback: profile.scrollback, cacheLargeResults: UserDefaults.standard.bool(forKey: "cacheCommandOutput"))
-        }
+        configureHistory(id, shell: shell, link: link)
         guard shell.unavailableHost == nil else {
             link.issue = "Reconnect this SSH host in Settings."
             link.status = "Disconnected"

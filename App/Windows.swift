@@ -244,7 +244,7 @@ extension Workspace {
         controller.show(focusingContent: true)
     }
 
-    func editTerminal(_ shell: Shell = Shell()) {
+    func editTerminal(_ shell: Shell = Shell(), pane: UUID? = nil) {
         guard !loadFailed else { return }
         if let editorWindow {
             if editorWindow.isMiniaturized { editorWindow.deminiaturize(nil) }
@@ -268,7 +268,7 @@ extension Workspace {
         window.delegate = window
         window.didClose = { [weak self] in self?.editorWindow = nil }
         editorWindow = window
-        let host = NSHostingView(rootView: TerminalEditor(workspace: self, initial: shell, request: window.request))
+        let host = NSHostingView(rootView: TerminalEditor(workspace: self, initial: shell, pane: pane, request: window.request))
         host.safeAreaRegions = []
         host.sizingOptions = []
         let container = NSView(frame: window.contentRect(forFrameRect: window.frame))

@@ -616,6 +616,50 @@ import TerminalKit
     func checkBlocks() throws {
         let shell = a.view!
         let original = workspace.saved.profiles[0].blocks
+        let lease = a.lease
+        let explicit = workspace.saved.profiles[1]
+        workspace.updatePane(first) { $0.profile = explicit.id }
+        let before = workspace.saved.shells[first]!
+        func editBlocks(_ enabled: Bool?) {
+            let saved = workspace.saved.shells[first]!
+            workspace.editOwner(of: first)
+            let panel = workspace.editorWindow!
+            panel.setContentSize(NSSize(width: 1080, height: 760))
+            let content = panel.contentView!
+            let control = enabled == nil ? "reset-terminal-blocks" : "toggle-terminal-blocks"
+            wait("command blocks control") { marker(content, control) != nil }
+            let target = marker(content, control)!
+            target.scrollToVisible(target.bounds)
+            clickMarker(control, in: panel)
+            wait("sample follows draft") { (marker(content, "command-history") != nil) == (enabled ?? false) }
+            if enabled == true {
+                let sample = marker(content, "command-history") as! NSScrollView
+                wait("sample fits its clip view") {
+                    guard let document = sample.documentView, !document.subviews.isEmpty else { return false }
+                    return document.frame.width == sample.contentSize.width
+                        && document.subviews.allSatisfy { $0.frame.maxX <= sample.contentSize.width }
+                }
+            }
+            precondition(workspace.saved.shells[first] == saved && a.commandHistoryEnabled == (saved.blocksOverride ?? false))
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+                characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+            if !panel.performKeyEquivalent(with: event) { panel.sendEvent(event) }
+            wait("edit saved on running shell") {
+                workspace.editorWindow == nil && workspace.saved.shells[first]?.blocksOverride == enabled
+                    && a.commandHistoryEnabled == (enabled ?? false)
+            }
+            precondition(workspace.saved.style(first).profile.id == explicit.id && workspace.saved.profiles[1] == explicit)
+            precondition(a.view === shell && a.lease == lease && before.terminalRecord?.secret == firstSecret)
+        }
+        if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
+            editBlocks(true)
+            editBlocks(false)
+            editBlocks(true)
+            editBlocks(nil)
+            print("PASS live terminal editor, override, reset and preview with explicit profile")
+        }
+        workspace.updatePane(first) { $0.profile = originalProfile }
         workspace.saved.profiles[0].blocks = true
         wait("enable command blocks") { a.commandHistoryEnabled }
         func submit(_ command: String) -> String {
@@ -1072,6 +1116,12 @@ import TerminalKit
     wait("background prompt") { hidden.link.hasControl && hidden.link.promptReady }
     precondition(hidden.view?.window == nil && workspace.saved.shelf == true)
     let identity = background.terminalRecord!.secret
+    var edited = background
+    edited.blocksOverride = true
+    try workspace.saveShell(edited, original: background)
+    precondition(hidden.link.commandHistoryEnabled && hidden.view?.window == nil)
+    try workspace.saveShell(background, original: edited)
+    precondition(!hidden.link.commandHistoryEnabled && background.terminalRecord?.secret == identity)
     if ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] == nil {
         let prefs = UserDefaults.standard
         let content = window.contentView!
@@ -1281,7 +1331,7 @@ import TerminalKit
 @MainActor func sshStart(home: String, wait: (String, () -> Bool) -> Void) throws {
     let workspace = Workspace(file: URL(fileURLWithPath: home).appendingPathComponent("ssh/workspace.json"))
     let host = try SSHHost("demo.invalid")
-    let shell = Shell(remote: host, folder: "~", executable: "", integration: false, notifications: false)
+    let shell = Shell(blocksOverride: true, remote: host, folder: "~", executable: "", integration: false, notifications: false)
     try workspace.saveShell(shell, original: nil)
     workspace.saved.shelf = true
     func status() -> NHTerminalShelfStatus {
@@ -1303,6 +1353,7 @@ import TerminalKit
     start()
     precondition(task != nil && runtime.task == task)
     wait("SSH prompt") { runtime.link.hasControl && runtime.link.readiness == .authentication }
+    precondition(!runtime.link.commandHistoryEnabled)
     guard case .shell("Needs input") = status() else { fatalError("Missing SSH login prompt status") }
     let identity = shell.terminalRecord!.secret
     start()
