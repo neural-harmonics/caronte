@@ -11,6 +11,8 @@ Use the drawer to find a terminal, check progress or start a shell while you sta
 3. Right-click the group tab to rename it, assign a color, pin or unpin it, or delete the group. Drag tabs to reorder them.
 4. Choose **Add to tab bar** from a terminal’s row menu to give that terminal a direct shortcut. Use **Remove from tab bar** to remove the shortcut.
 
+To change a group’s color, right-click its tab and select a swatch. Choose **Custom Color…** to use the macOS picker or enter a hex color such as `#805AD5`, then click **Apply**. **Use automatic color** follows the tab order. **Use theme color** follows the app accent.
+
 Removing a terminal from a group or deleting the group leaves the saved terminal in **Terminals**. Undo applies to the most recent supported tab or group edit. It cannot restore a deleted terminal or an ended shell.
 
 ## Find and open a shell

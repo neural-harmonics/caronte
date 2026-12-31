@@ -34,7 +34,7 @@ Group related terminals, search by name or location, and put frequent destinatio
 - **Follow a command.** Search scrollback, expand tracked output, check elapsed time and exit status, or get a notification when a long local command finishes. [Command tracking](docs/command-tracking/README.md)
 - **Control the lifetime of a session.** Keep shells running through an app relaunch, stop all panes of a terminal, or delete the saved entry. Caronte checks the affected sessions before stopping them. [Session management](docs/sessions/README.md)
 
-![An expanded check script with its output, exit status, duration and actions to explain, copy or run again](docs/images/command-blocks.png)
+![Four expanded command blocks show Git changes, file line counts and three passing checks](docs/images/command-blocks.png)
 
 ## Ask about the shell in front of you
 

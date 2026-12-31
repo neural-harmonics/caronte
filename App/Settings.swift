@@ -151,11 +151,14 @@ private struct Preferences: View {
     @AppStorage("terminalDefaultIntegration") private var integration = true
     @AppStorage("terminalDefaultNotifications") private var notifications = false
     @AppStorage("terminalBlocks") private var blocks = false
-    @State private var selected = 0
+    @AppStorage("cacheCommandOutput") private var cacheOutput = false
+    @State private var selectedProfile: UUID?
     @State private var destination = ""
     private var colors = NHAppearanceSettings()
-    @State private var removing: TerminalProfile?
-    @State private var error = ""
+
+    private var profile: TerminalProfile {
+        workspace.saved.profiles.first { $0.id == selectedProfile } ?? workspace.saved.profiles[0]
+    }
 
     private var page: SettingsPage { workspace.settingsPage }
 
@@ -191,17 +194,16 @@ private struct Preferences: View {
                     Spacer()
                 }.frame(width: 136)
                 Divider()
-                if page == .themes {
-                    NHTerminalThemeBrowser(store: workspace, profile: workspace.saved.profiles[selected])
+                if page == .profiles {
+                    ProfileManager(selection: Binding(get: { profile.id }, set: { selectedProfile = $0 }))
+                } else if page == .themes {
+                    NHTerminalThemeBrowser(store: workspace, profile: profile)
                         .padding(6)
                 } else {
                     ScrollView {
                         GroupBox(page.rawValue) {
                             VStack(alignment: .leading, spacing: 10) {
                                 fields
-                                if !error.isEmpty && page == .profiles {
-                                    Text(error).foregroundStyle(.red).textSelection(.enabled)
-                                }
                             }.padding(page == .appearance ? 0 : 6)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
@@ -209,34 +211,9 @@ private struct Preferences: View {
                 }
             }
         }
-        .alert(
-            "Remove profile?",
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            presenting: removing
-        ) { profile in
-            Button("Remove", role: .destructive) {
-                let saved = workspace.saved
-                guard saved.profiles.contains(profile), saved.profiles.count > 1,
-                    !saved.shells.values.contains(where: { $0.defaultProfile == profile.id }),
-                    !saved.layouts.contains(where: {
-                        $0.panes?.values.contains(where: { $0.profile == profile.id }) == true
-                    })
-                else {
-                    error = "Change terminals and panes using this profile before removing it."
-                    return
-                }
-                selected = 0
-                workspace.saved.profiles.removeAll { $0.id == profile.id }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text($0.name)
-        }
         .onChange(of: workspace.profileToEdit, initial: true) { _, id in
-            guard let id, let index = workspace.saved.profiles.firstIndex(where: { $0.id == id }) else {
-                return
-            }
-            selected = index
+            guard let id else { return }
+            selectedProfile = id
             workspace.profileToEdit = nil
         }
         .task(id: providers.preferred) { await providers.refresh() }
@@ -277,33 +254,19 @@ private struct Preferences: View {
             ShortcutSection(shortcut: workspace.shortcut)
         case .defaults:
             NHTerminalDefaults(tracking: $integration, notifications: $notifications, blocks: $blocks)
+            Toggle("Cache large command outputs on disk", isOn: $cacheOutput)
+                .onChange(of: cacheOutput) { _, enabled in
+                    for (id, runtime) in workspace.runtimes where runtime.link.commandHistoryEnabled {
+                        runtime.link.configureCommandHistory(enabled: true, scrollback: workspace.saved.style(id).profile.scrollback,
+                            cacheLargeResults: enabled)
+                    }
+                }
+            Text("Output may contain sensitive information. The temporary cache is encrypted and cleared when the session ends.")
+                .font(.caption).foregroundStyle(.secondary)
             Text("Tracking and notification defaults apply to new local terminals.")
                 .font(.caption).foregroundStyle(.secondary)
-        case .themes:
-            EmptyView()  // The browser takes the full content area.
-        case .profiles:
-            NHSetupFormRow(title: "Profile", labelWidth: 126) {
-                Picker("Profile", selection: $selected) {
-                    ForEach(workspace.saved.profiles.indices, id: \.self) { i in
-                        Text(workspace.saved.profiles[i].name).tag(i)
-                    }
-                }.labelsHidden()
-            }
-            ProfileFields(
-                profile: $workspace.saved.profiles[selected])
-            HStack {
-                Button("New Profile") {
-                    addProfile(TerminalProfile(name: "Profile \(workspace.saved.profiles.count + 1)"))
-                }
-                Button("Duplicate") {
-                    var profile = workspace.saved.profiles[selected]
-                    profile.id = UUID()
-                    profile.name += " copy"
-                    addProfile(profile)
-                }
-                Button("Remove…", role: .destructive) { removing = workspace.saved.profiles[selected] }
-                    .disabled(workspace.saved.profiles.count < 2)
-            }
+        case .themes, .profiles:
+            EmptyView()  // These pages use the full content area.
         case .hosts:
             SSHHostSection(workspace: workspace, destination: $destination)
         case .agent:
@@ -324,27 +287,283 @@ private struct Preferences: View {
             }
         }
     }
+}
 
-    private func addProfile(_ profile: TerminalProfile) {
+private struct ProfileManager: View {
+    @EnvironmentObject private var workspace: Workspace
+    @Binding var selection: UUID
+    @State private var removing: TerminalProfile?
+    @State private var error = ""
+    private var colors = NHAppearanceSettings()
+
+    var body: some View {
+        GeometryReader { geometry in
+            let narrow = geometry.size.width < 570
+            HStack(alignment: .top, spacing: narrow ? 10 : 16) {
+                sidebar(narrow: narrow).frame(width: narrow ? 139 : 185)
+                Divider()
+                if let profile = workspace.saved.profiles.first(where: { $0.id == selection }) {
+                    ProfileEditor(
+                        profile: binding(for: profile),
+                        duplicate: {
+                            var copy = profile
+                            copy.id = UUID()
+                            copy.name += " copy"
+                            add(copy)
+                        },
+                        remove: { removing = profile }
+                    ).id(profile.id)
+                }
+            }
+        }
+        .alert("Remove profile?", isPresented: Binding(
+            get: { removing != nil }, set: { if !$0 { removing = nil } }
+        ), presenting: removing) { profile in
+            Button("Remove", role: .destructive) { remove(profile) }
+            Button("Cancel", role: .cancel) {}
+        } message: { profile in
+            Text(profile.name)
+        }
+        .alert("Couldn’t update profile", isPresented: Binding(
+            get: { !error.isEmpty }, set: { if !$0 { error = "" } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(error)
+        }
+    }
+
+    private func sidebar(narrow: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Profiles").font(.headline).padding(.top, 6).padding(.leading, 4)
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: 5) {
+                        ForEach(workspace.saved.profiles) { profile in
+                            let selected = selection == profile.id
+                            Button {
+                                selection = profile.id
+                            } label: {
+                                HStack(spacing: narrow ? 6 : 10) {
+                                    thumbnail(profile, narrow: narrow)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(profile.name).fontWeight(.semibold)
+                                        Text(profile.theme).font(.subheadline).foregroundStyle(.secondary)
+                                    }.lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, narrow ? 6 : 10).frame(height: narrow ? 52 : 60)
+                                .background(selected ? colors.palette.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .help("\(profile.name) · \(profile.theme)")
+                            .id(profile.id)
+                        }
+                    }
+                }
+                .onChange(of: selection, initial: true) { _, id in reader.scrollTo(id) }
+            }
+            Divider()
+            Button("New Profile", systemImage: "plus") {
+                add(TerminalProfile(name: "Profile \(workspace.saved.profiles.count + 1)"))
+            }.buttonStyle(.borderless).padding(8)
+                #if DEBUG
+                    .background(NHActionMarker(identifier: "new-profile"))
+                #endif
+        }
+    }
+
+    private func thumbnail(_ profile: TerminalProfile, narrow: Bool) -> some View {
+        let palette = workspace.saved.palette(for: profile)
+        return HStack(spacing: 3) {
+            Text("❯").font(.system(size: 13, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color(nsColor: ShellPalette.color(palette.foreground)))
+            Rectangle().fill(Color(nsColor: ShellPalette.color(palette.cursor)))
+                .frame(width: profile.shape == .bar ? 2 : 6, height: profile.shape == .underline ? 2 : 11)
+                .frame(height: 11, alignment: .bottom)
+        }
+        .frame(width: narrow ? 28 : 43, height: narrow ? 26 : 34)
+        .background(Color(nsColor: ShellPalette.color(palette.background)), in: RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.secondary.opacity(0.4)))
+        .accessibilityHidden(true)
+    }
+
+    // A picker can finish dismissing after the selected row changes.
+    private func binding(for profile: TerminalProfile) -> Binding<TerminalProfile> {
+        Binding {
+            workspace.saved.profiles.first { $0.id == profile.id } ?? profile
+        } set: { edited in
+            var next = workspace.saved
+            guard let index = next.profiles.firstIndex(where: { $0.id == profile.id }) else { return }
+            next.profiles[index] = edited
+            save(next)
+        }
+    }
+
+    private func add(_ profile: TerminalProfile) {
         var next = workspace.saved
         next.profiles.append(profile)
+        save(next, selecting: profile.id)
+    }
+
+    private func remove(_ profile: TerminalProfile) {
+        var next = workspace.saved
+        guard next.profiles.count > 1, let index = next.profiles.firstIndex(of: profile),
+            next.terminalCount(using: profile.id) == 0
+        else {
+            error = "Keep at least one profile and reassign any terminals or panes using this profile first."
+            return
+        }
+        next.profiles.remove(at: index)
+        save(next, selecting: next.profiles[min(index, next.profiles.count - 1)].id)
+    }
+
+    private func save(_ next: SavedWorkspace, selecting id: UUID? = nil) {
         do {
             try workspace.publish(next)
-            selected = next.profiles.count - 1
-            error = ""
+            if let id { selection = id }
         } catch { self.error = error.localizedDescription }
     }
 }
 
-private struct ProfileFields: View {
+private struct ProfileEditor: View {
+    @EnvironmentObject private var workspace: Workspace
     @Binding var profile: TerminalProfile
-    @EnvironmentObject var workspace: Workspace
+    let duplicate: () -> Void
+    let remove: () -> Void
+    @State private var renaming = false
+    @State private var name = ""
+    @AppStorage("terminalBlocks") private var blocks = false
+
+    private var previewHeight: CGFloat {
+        let transcript = max(100, CGFloat(profile.points) * 4 + 24)
+        return transcript + ((profile.blocks ?? blocks) ? 120 : 0)
+    }
+
     var body: some View {
-        NHSetupFormRow(title: "Name", labelWidth: 126) {
-            TextField("Name", text: $profile.name).labelsHidden()
+        GeometryReader { geometry in
+            let compact = geometry.size.width < 395
+            let palette = workspace.saved.palette(for: profile)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header(compact: compact)
+                    NHTerminalThemeSample(
+                        style: PaneStyle(profile: profile, palette: palette),
+                        project: workspace.themePreviewProject
+                    ).frame(height: previewHeight)
+                    section("Appearance") {
+                        row("Color theme", stacked: compact) {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Color(nsColor: ShellPalette.color(palette.background)))
+                                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.secondary.opacity(0.5)))
+                                .frame(width: 15, height: 15)
+                            NHTerminalThemePicker(store: workspace, profile: profile, selection: $profile.theme)
+                        }
+                        row("Font", stacked: compact) {
+                            NHTerminalFontPicker(family: $profile.family).labelsHidden()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Stepper("\(profile.points) pt", value: $profile.points, in: 8...48).monospacedDigit()
+                        }
+                        if !profile.family.isEmpty && !NSFontManager.shared.availableFontFamilies.contains(profile.family) {
+                            Text("Using System monospaced until the selected font is available.").font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        row("Cursor", stacked: compact) {
+                            Picker("Cursor shape", selection: $profile.shape) {
+                                ForEach(TerminalProfile.Shape.allCases, id: \.self) { shape in
+                                    Text(shape.rawValue.capitalized).tag(shape)
+                                }
+                            }.labelsHidden().pickerStyle(.segmented)
+                            Toggle("Blink", isOn: $profile.blink).toggleStyle(.checkbox).fixedSize()
+                        }
+                    }
+                    section("Behavior") {
+                        row("Scrollback") {
+                            Stepper("\(profile.scrollback) lines", value: $profile.scrollback, in: 500...100_000, step: 500)
+                                .monospacedDigit()
+                        }
+                        row("Command blocks", stacked: compact) {
+                            Picker("Command blocks", selection: $profile.blocks) {
+                                Text("Global").tag(Bool?.none)
+                                Text("On").tag(Optional(true))
+                                Text("Off").tag(Optional(false))
+                            }.labelsHidden().pickerStyle(.segmented)
+                        }
+                    }
+                }
+                .padding(.vertical, 5).padding(.horizontal, 3)
+            }
         }
-        NHTerminalStyleFields(profile: $profile, item: Optional<Binding<Shell>>.none) { selection in
-            NHTerminalThemePicker(store: workspace, profile: profile, selection: selection)
+        .alert("Rename Profile", isPresented: $renaming) {
+            TextField("Profile name", text: $name)
+            Button("Cancel", role: .cancel) {}
+            Button("Rename") { profile.name = trimmedName }
+                .disabled(trimmedName.isEmpty).keyboardShortcut(.defaultAction)
+        }
+    }
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func header(compact: Bool) -> some View {
+        let count = workspace.saved.terminalCount(using: profile.id)
+        return HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(profile.name).font(.title2.bold()).lineLimit(1).help(profile.name)
+                    Button("Rename Profile", systemImage: "pencil") {
+                        name = profile.name
+                        renaming = true
+                    }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help("Rename Profile")
+                }
+                Text(count == 0 ? "No terminals assigned" : count == 1 ? "Used by 1 terminal" : "Used by \(count) terminals")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button(action: duplicate) {
+                if compact { Image(systemName: "plus.square.on.square") }
+                else { Label("Duplicate", systemImage: "plus.square.on.square") }
+            }.accessibilityLabel("Duplicate Profile").help("Duplicate Profile")
+                #if DEBUG
+                    .background(NHActionMarker(identifier: "duplicate-profile"))
+                #endif
+            Menu {
+                Button("Remove Profile…", role: .destructive, action: remove)
+                    .disabled(count > 0 || workspace.saved.profiles.count == 1)
+                if workspace.saved.profiles.count == 1 {
+                    Text("Keep at least one profile.")
+                } else if count > 0 {
+                    Text("Reassign terminals and panes before removing.")
+                }
+            } label: {
+                Label("Profile actions", systemImage: "ellipsis")
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).labelStyle(.iconOnly)
+            .frame(width: 30, height: 24)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+            .help("Profile actions")
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.headline)
+            Divider()
+            content()
+        }
+    }
+
+    @ViewBuilder private func row<Control: View>(
+        _ title: String, stacked: Bool = false, @ViewBuilder content: @escaping () -> Control
+    ) -> some View {
+        if stacked {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                HStack { content() }
+            }
+        } else {
+            NHSetupFormRow(title: title, labelWidth: 106, content: content)
         }
     }
 }

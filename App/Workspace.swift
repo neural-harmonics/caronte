@@ -263,6 +263,26 @@ struct SavedWorkspace: Codable {
         }
     }
 
+    // Each layout represents one terminal. Its default can still be used by a new split.
+    func terminalCount(using profile: UUID) -> Int {
+        let ids = Set(profiles.map(\.id))
+        func usesDefault(_ shell: Shell?) -> Bool {
+            if let id = shell?.defaultProfile, ids.contains(id) { return id == profile }
+            return profiles.first?.id == profile
+        }
+        return layouts.filter { layout in
+            usesDefault(shells[layout.terminalID]) || layout.tree.terminals.contains { pane in
+                if layout.state(pane).profile == profile { return true }
+                guard let legacy = legacyPanes?[pane] else { return false }
+                return usesDefault(legacy)
+            }
+        }.count
+    }
+
+    func palette(for profile: TerminalProfile) -> ShellPalette {
+        palettes.first { $0.id == profile.theme } ?? .midnight
+    }
+
     func style(_ id: UUID) -> PaneStyle {
         let state =
             layouts.first { $0.tree.terminals.contains(id) }?.state(id) ?? TerminalPaneState(terminal: id)
@@ -274,7 +294,7 @@ struct SavedWorkspace: Codable {
         }
         profile.points = min(48, max(8, profile.points + state.zoom))
         return PaneStyle(
-            profile: profile, palette: palettes.first { $0.id == profile.theme } ?? .midnight)
+            profile: profile, palette: palette(for: profile))
     }
 }
 
@@ -642,6 +662,12 @@ struct SavedWorkspace: Codable {
     private func connect(_ id: UUID, _ runtime: PaneRuntime, freshOnly: Bool = false) {
         guard let shell = saved.paneShell(id) else { return }
         let link = runtime.link
+        if shell.remote == nil {
+            let profile = saved.style(id).profile
+            link.configureCommandHistory(
+                enabled: profile.blocks ?? UserDefaults.standard.bool(forKey: "terminalBlocks"),
+                scrollback: profile.scrollback, cacheLargeResults: UserDefaults.standard.bool(forKey: "cacheCommandOutput"))
+        }
         guard shell.unavailableHost == nil else {
             link.issue = "Reconnect this SSH host in Settings."
             link.status = "Disconnected"
