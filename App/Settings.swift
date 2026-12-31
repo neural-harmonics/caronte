@@ -313,6 +313,9 @@ private struct ProfileManager: View {
                         },
                         remove: { removing = profile }
                     ).id(profile.id)
+                    #if DEBUG
+                        .background(NHActionMarker(identifier: "profile-editor-" + profile.id.uuidString))
+                    #endif
                 }
             }
         }
