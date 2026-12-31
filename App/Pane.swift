@@ -46,19 +46,23 @@ struct Pane: View {
                 if !link.issue.isEmpty {
                     Text(link.issue).font(.caption).foregroundStyle(.red).textSelection(.enabled).padding(6)
                 }
-                if link.status.hasPrefix("Finished") || link.status == "Disconnected" || link.status == "Error" {
-                    ContentUnavailableView {
-                        Label(link.status, systemImage: "terminal")
-                    } actions: {
-                        Button(link.status.hasPrefix("Finished") ? "Open Shell" : "Reconnect") { workspace.replace(id) }
+                TerminalAgentDock(link: link, saved: Binding(
+                    get: { owner?.state(id).agentLayout },
+                    set: { next in workspace.updatePane(id) { $0.agentLayout = next } }
+                )) {
+                    if link.status.hasPrefix("Finished") || link.status == "Disconnected" || link.status == "Error" {
+                        ContentUnavailableView {
+                            Label(link.status, systemImage: "terminal")
+                        } actions: {
+                            Button(link.status.hasPrefix("Finished") ? "Open Shell" : "Reconnect") { workspace.replace(id) }
+                        }
+                    } else {
+                        surface
                     }
-                } else {
-                    surface
-                }
-                if link.showAgent {
+                } panel: { placement in
                     TerminalAgentBar(
                         link: link, maximum: max(130, bounds.size.height - 95),
-                        runsStartupCommand: shell.startupCommand != nil, style: agentStyle,
+                        runsStartupCommand: shell.startupCommand != nil, style: agentStyle, placement: placement,
                         path: { providers.paths[$0] },
                         options: { AnyView(AgentOptions(agent: link.agent).environmentObject(providers)) },
                         restart: { offer in Task { await link.restart(shell, agentOffer: offer) } }
@@ -142,6 +146,7 @@ struct PaneToolbar: View {
             HStack(spacing: 4) {
                 if width >= 110 { location(compact: width < 200) }
                 else { Spacer(minLength: 0) }
+                TerminalAgentBadge(link: link, compact: width < 360)
                 if width >= 84 { profile }
                 actions(includeProfile: width < 84)
             }
@@ -169,6 +174,7 @@ struct PaneToolbar: View {
                 workspace.split(beside: id, right: false)
             }
             NHToolbarButton(title: "Find in this pane", symbol: "magnifyingglass") { link.finder.open() }
+            if !split { TerminalAgentBadge(link: link) }
             NHToolbarButton(title: "Toggle Terminal Agent", symbol: "sparkles", selected: link.showAgent) {
                 link.toggleAgent()
             }

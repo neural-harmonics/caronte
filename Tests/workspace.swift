@@ -973,6 +973,32 @@ import TerminalKit
     precondition(workspace.saved.layout.focus == second && b.hasControl)
     print("PASS four panes in one row, both close shortcuts and nearest surviving sibling")
 
+    func captureAgent(_ links: [ShellConnection], to url: URL) throws {
+        for link in links { try link.view?.setUseMetal(false) }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        let content = window.contentView!
+        let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds)!
+        content.cacheDisplay(in: content.bounds, to: rep)
+        let context = NSGraphicsContext(bitmapImageRep: rep)!
+        for link in links {
+            guard let terminal = link.view else { throw CocoaError(.fileReadUnknown) }
+            let rect = terminal.convert(terminal.bounds, to: content)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            context.cgContext.saveGState()
+            context.cgContext.translateBy(x: rect.minX, y: content.isFlipped ? content.bounds.height - rect.maxY : rect.minY)
+            context.cgContext.clip(to: terminal.bounds)
+            terminal.nativeBackgroundColor.setFill()
+            terminal.bounds.fill()
+            context.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
+            terminal.draw(terminal.bounds)
+            context.cgContext.endTransparencyLayer()
+            context.cgContext.restoreGState()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        try rep.representation(using: .png, properties: [:])!.write(to: url)
+    }
+
     for name in ["Claude", "Codex"] {
         let agent = a.agent
         a.showAgent = true
@@ -983,6 +1009,40 @@ import TerminalKit
         guard let proposal = agent.proposal, proposal.operation.value == "echo isolated" else {
             fatalError(agent.status)
         }
+        let protectedView = a.view!
+        let lease = a.lease, previous = a.recent.last?.id
+        wait("protection in split caption") { marker(window.contentView!, "terminal-agent-lock") != nil }
+        a.toggleAgent()
+        wait("hidden agent still protected") {
+            marker(window.contentView!, "terminal-agent-lock") != nil && marker(window.contentView!, "terminal-agent-divider") == nil
+        }
+        protectedView.send(txt: "echo protected-input-leaked\r")
+        protectedView.send(txt: "\u{03}\u{04}\u{1b}")
+        protectedView.insertText("echo unexpected-composition\r", replacementRange: NSRange(location: NSNotFound, length: 0))
+        protectedView.paste(protectedView)
+        protectedView.setMarkedText("blocked", selectedRange: NSRange(location: 0, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0))
+        precondition(!protectedView.hasMarkedText() && agent.proposal?.id == proposal.id && agent.running)
+        a.toggleAgent()
+        if name == "Claude" {
+            workspace.toggleMaximize(first)
+            for side in [TerminalAgentPlacement.left, .right, .bottom] {
+                workspace.updatePane(first) { $0.agentLayout = TerminalAgentLayout(placement: side) }
+                wait("restore saved agent position") {
+                    guard let divider = marker(window.contentView!, "terminal-agent-divider") else { return false }
+                    return a.agentLayout.placement == side && (side == .bottom ? divider.bounds.height == 8 : divider.bounds.width == 8)
+                }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+                if let path = ProcessInfo.processInfo.environment["CARONTE_TOOLBAR_CAPTURE_DIR"] {
+                    try captureAgent([a], to: URL(fileURLWithPath: path).appendingPathComponent("agent-" + side.rawValue + ".png"))
+                }
+                precondition(a.view === protectedView && a.lease == lease && agent.proposal?.id == proposal.id)
+            }
+            workspace.toggleMaximize(first)
+            wait("original split restored") { b.view?.window === window }
+        }
+        precondition(a.recent.last?.id == previous && !a.screenText.contains("protected-input-leaked"))
+        print("PASS protected input, hidden agent, stable shell and approval through docking")
         if name == "Claude", let folder = ProcessInfo.processInfo.environment["NH_APPROVAL_TEST_DIR"] {
             let root = URL(fileURLWithPath: folder)
             let foreign = root.appendingPathComponent("virgy")
@@ -995,30 +1055,7 @@ import TerminalKit
             precondition(other != proposal.id && agent.proposal?.id == proposal.id)
             precondition(agent.permissions.isEmpty && before == a.receipt)
             if let path = ProcessInfo.processInfo.environment["NH_APPROVAL_CAPTURE"] {
-                for link in [a, b] { try link.view?.setUseMetal(false) }
-                RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-                let content = window.contentView!
-                let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds)!
-                content.cacheDisplay(in: content.bounds, to: rep)
-                let context = NSGraphicsContext(bitmapImageRep: rep)!
-                for link in [a, b] {
-                    guard let terminal = link.view else { throw CocoaError(.fileReadUnknown) }
-                    let rect = terminal.convert(terminal.bounds, to: content)
-                    NSGraphicsContext.saveGraphicsState()
-                    NSGraphicsContext.current = context
-                    context.cgContext.saveGState()
-                    context.cgContext.translateBy(x: rect.minX, y: content.isFlipped ? content.bounds.height - rect.maxY : rect.minY)
-                    context.cgContext.clip(to: terminal.bounds)
-                    terminal.nativeBackgroundColor.setFill()
-                    terminal.bounds.fill()
-                    context.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
-                    terminal.draw(terminal.bounds)
-                    context.cgContext.endTransparencyLayer()
-                    context.cgContext.restoreGState()
-                    NSGraphicsContext.restoreGraphicsState()
-                }
-                let url = URL(fileURLWithPath: path).appendingPathComponent("caronte-approval.png")
-                try rep.representation(using: .png, properties: [:])!.write(to: url)
+                try captureAgent([a, b], to: URL(fileURLWithPath: path).appendingPathComponent("caronte-approval.png"))
             }
             try Data().write(to: root.appendingPathComponent("caronte-checked"))
             wait("live peer verified") {
@@ -1063,6 +1100,8 @@ import TerminalKit
         precondition(agent.entries.last?.text == "Verified pane" && !b.screenText.contains("isolated"))
         agent.revokeAll()
         precondition(agent.permissions.isEmpty)
+        wait("badge disappears on completion") { marker(window.contentView!, "terminal-agent-lock") == nil }
+        precondition(!a.screenText.contains("protected-input-leaked") && !a.screenText.contains("unexpected-composition"))
         print("PASS scripted", name, "pane-specific execution, read, revocation")
     }
     if let cli = ProcessInfo.processInfo.environment["SWIFTTERM_LIVE_PROVIDER"],
