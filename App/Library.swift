@@ -125,13 +125,15 @@ struct LibraryStore {
             if case .resource(let old) = id { id = .resource(aliases[old] ?? old) }
             if let index = tabs.firstIndex(where: { $0.id == id }) {
                 if tab.placement == .pinned && tabs[index].placement != .pinned {
-                    tabs[index] = NHDrawerTab(id, title: tab.title, placement: .pinned, color: tab.color)
+                    tabs[index] = NHDrawerTab(id, title: tab.title, placement: .pinned, color: tab.color,
+                        customColor: tab.customColor)
                 }
                 continue
             }
             var seen = Set<NHDrawerResourceID>()
             let members = tab.members.map { aliases[$0] ?? $0 }.filter { seen.insert($0).inserted }
-            tabs.append(NHDrawerTab(id, title: tab.title, placement: tab.placement, color: tab.color, members: members))
+            tabs.append(NHDrawerTab(id, title: tab.title, placement: tab.placement, color: tab.color,
+                customColor: tab.customColor, members: members))
         }
         func backup(_ url: URL, bytes: Data) throws {
             let copy = url.appendingPathExtension("pre-v2")

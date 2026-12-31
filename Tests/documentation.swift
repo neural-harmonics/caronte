@@ -100,7 +100,23 @@ import TerminalKit
             let scale = window.backingScaleFactor
             let x = Int(rect.minX * scale), y = Int((window.frame.height - rect.maxY) * scale)
             let width = Int(rect.width * scale), height = Int(rect.height * scale)
-            if detail { details[name] = y + height }
+            if detail {
+                if name == "command-blocks" {
+                    // The history now overlays the shell. Keep the header and
+                    // its output in the website's animated detail crop.
+                    func history(_ view: NSView) -> NSView? {
+                        if view.identifier?.rawValue == "command-history" { return view }
+                        return view.subviews.lazy.compactMap(history).first
+                    }
+                    guard let surface = history(window.contentView!) else {
+                        throw RemoteFailure("Command history missing from capture")
+                    }
+                    let top = surface.convert(surface.bounds, to: nil).maxY
+                    details[name] = Int((window.frame.height - top) * scale)
+                } else {
+                    details[name] = y + height
+                }
+            }
             let background = bitmap.colorAt(x: x + width / 2, y: y + height / 2)
             let hasText = stride(from: x + 2, to: x + width - 2, by: 5).contains { column in
                 stride(from: y + 2, to: y + height - 2, by: 5).contains { row in
@@ -229,14 +245,20 @@ import TerminalKit
         workspace.detach(providers)
         let detail = workspace.terminalWindow!
         workspace.toggleMaximize(shell.id)
+        try await wait("detail window") { main.view?.window === detail }
+        // Start the example with just the real commands run below, without
+        // importing the earlier setup commands from the other captures.
+        main.recent.removeAll()
+        workspace.saved.shells[shell.id]?.blocksOverride = true
+        try await wait("inline command history") { main.commandHistoryEnabled }
         detail.setContentSize(NSSize(width: 800, height: 450))
         detail.center()
-        try await wait("detail window") { main.view?.window === detail }
-        try await run("sh check.sh --quiet", in: main)
-        guard let result = main.recent.last, let id = result.id, result.elapsed != nil,
+        try await run("git status --short", in: main)
+        try await run("git diff --cached --stat", in: main)
+        try await run("wc -l ../Files/*", in: main)
+        try await run("sh check.sh", in: main)
+        guard let result = main.recent.last, result.elapsed != nil,
               result.output.contains("3 checks passed") else { throw RemoteFailure("Missing tracked output") }
-        workspace.saved.shells[shell.id]?.blocksOverride = true
-        main.expandedBlocks = [id]
         try await capture("command-blocks", detail, panes: [main], detail: true)
         workspace.saved.shells[shell.id]?.blocksOverride = false
         detail.setContentSize(NSSize(width: 820, height: 600))

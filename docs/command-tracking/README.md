@@ -2,22 +2,29 @@
 
 With shell integration enabled, Caronte can follow the current working directory and group recent local commands with their results. This lets you check a test run after other output has scrolled past.
 
-![An expanded command block showing three passing checks, exit code zero and actions to explain, copy or rerun the command](../images/command-blocks.png)
+![Four commands with their status, duration and start time above each result](../images/command-blocks.png)
 
 ## Try a command block
 
 1. Open **Settings → Terminal → Defaults**. Enable command tracking and **Show command blocks**.
 2. Create a new local Bash, Zsh or Fish terminal. For an existing terminal, check **Track commands and working directory** in **Edit Terminal…**. Start a fresh shell when changing shell integration, after saving any work.
-3. Run `printf 'build complete\n'`. When the prompt returns, expand the result below the terminal.
-4. Read the command, captured output, elapsed time and exit code. An exit code of zero usually means the command succeeded.
+3. Run `printf 'build complete\n'`. The newest result opens above the prompt. Use the chevron to close it or reopen it.
+4. Run `seq 1 1500` and then `pwd`. Both results stay open above the prompt. Scroll up to read earlier lines. The command header stays at the top until the next header pushes it away. Select **↓ Latest** to follow the end again.
+5. Run another long command. Results that move entirely above the pane fold into compact headers, including results you reopened. Scroll up to see them and click a header to reopen its output. Newer results below the pane stay open. Right-click any header for **Collapse All** or **Expand All**.
+
+The pane keeps complete commands in chronological order within its profile’s scrollback limit. Folding output changes the scrollbar without freeing history. If the newest result exceeds the limit, Caronte keeps its last lines. A green check means success. A failed command shows its exit code. Interactive programs use the live terminal grid.
+
+History stays in memory by default. **Settings → Terminal → Defaults → Cache large command outputs on disk** lets Caronte move large results into encrypted temporary files. Turning it off brings cached output back into memory. The cache ends with the session or the app. After a relaunch, the daemon can replay up to 24 recent commands with limited text.
 
 ## Use the result
+
+Hover over a command header or right-click it for actions.
 
 - **Explain** attaches the result to [Terminal Agent](../terminal-agent/README.md).
 - **Copy** puts the command and output together on the clipboard. Select text in the result to copy a smaller excerpt.
 - **Run again** immediately executes the command in the current shell. Check the current directory and any side effects first. The button requires control of the pane, a ready prompt and an idle agent.
 
-Use **⌘F** to search terminal scrollback independently of command blocks. **⌘G** and **⇧⌘G** move through matches.
+Use **⌘F** to search terminal scrollback, including when a block is marked **Partial output**. **⌘G** and **⇧⌘G** move through matches. A restored session may have only the saved text of earlier commands.
 
 ## Get a completion notification
 

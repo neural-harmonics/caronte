@@ -21,6 +21,7 @@ struct Pane: View {
     private var appearance = NHAppearanceSettings()
     @AppStorage("appearance") private var mode = "System"
     @AppStorage("terminalBlocks") private var blocks = false
+    @AppStorage("cacheCommandOutput") private var cacheOutput = false
 
     private var agentStyle: TerminalAgentStyle {
         NHTerminalAgentPresentation.style(palette: appearance.palette)
@@ -53,9 +54,6 @@ struct Pane: View {
                     }
                 } else {
                     surface
-                }
-                if (style.profile.blocks ?? blocks) && !link.recent.isEmpty {
-                    NHCommandBlockList(recent: link.recent, expanded: $link.expandedBlocks, link: link)
                 }
                 if link.showAgent {
                     TerminalAgentBar(
@@ -110,6 +108,9 @@ struct Pane: View {
             }, runtime: runtime, style: style
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .inlineCommandHistory(link: link, style: style,
+            enabled: shell.remote == nil && (style.profile.blocks ?? blocks),
+            cacheLargeResults: cacheOutput, focus: focus)
         .overlay { TerminalFindBar(find: link.finder) }
     }
 }

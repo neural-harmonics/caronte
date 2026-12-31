@@ -86,7 +86,9 @@ import TerminalKit
         return view.subviews.lazy.compactMap { marker($0, identifier) }.first
     }
     func click(_ symbol: String, in panel: NSWindow) {
-        let identifier = "drawer-toolbar-" + symbol
+        clickMarker("drawer-toolbar-" + symbol, in: panel)
+    }
+    func clickMarker(_ identifier: String, in panel: NSWindow) {
         wait(identifier) { marker(panel.contentView!, identifier) != nil }
         // Allow the hosting view to attach to the panel and commit the current hit regions.
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
@@ -611,6 +613,148 @@ import TerminalKit
         precondition(workspace.drawer?.state.current == route && a.hasControl)
     }
     print("PASS inline terminal controls, repeated row detach, dock and session continuity")
+    func checkBlocks() throws {
+        let shell = a.view!
+        let original = workspace.saved.profiles[0].blocks
+        workspace.saved.profiles[0].blocks = true
+        wait("enable command blocks") { a.commandHistoryEnabled }
+        func submit(_ command: String) -> String {
+            let last = a.recent.last?.id
+            shell.send(txt: command + "\r")
+            wait("block result") { a.promptReady && a.recent.last?.id != last }
+            return a.recent.last!.id!.uuidString
+        }
+        func output(_ id: String) -> NSTextView? {
+            marker(window.contentView!, "block-output-" + id) as? NSTextView
+        }
+        let short = submit("printf '\\033[32mgreen\\033[0m\\n'")
+        wait("colored short block") { output(short)?.string == "green" }
+        let attributes = output(short)!.attributedString().attributes(at: 0, effectiveRange: nil)
+        let palette = workspace.saved.style(first).palette
+        precondition(attributes[.foregroundColor] as? NSColor == ShellPalette.color(palette.ansi[2]))
+        precondition(attributes[.backgroundColor] as? NSColor == ShellPalette.color(palette.background))
+        let long = submit("seq 1 1500")
+        func history() -> NSScrollView? {
+            marker(window.contentView!, "command-history") as? NSScrollView
+        }
+        func atEnd() -> Bool {
+            guard let scroll = history(), let doc = scroll.documentView else { return false }
+            return scroll.documentVisibleRect.maxY >= doc.frame.height - 1
+        }
+        wait("latest block fills the pane and shows the last line") {
+            guard let text = output(long), let scroll = history() else { return false }
+            return text.enclosingScrollView === scroll && text.visibleRect.height > shell.bounds.height * 0.7
+                && atEnd() && text.string.hasPrefix("1\n2\n") && text.string.hasSuffix("\n1500") && output(short) == nil
+        }
+        let scroll = history()!
+        let height = scroll.documentView!.frame.height
+        let header = marker(window.contentView!, "block-toggle-" + long)!
+        let position = header.convert(header.bounds, to: nil)
+        let caret = shell.convert(shell.caretFrame, to: nil)
+        precondition(caret.minY >= 0 && caret.maxY < position.minY)
+        precondition(shell.subviews.compactMap { $0 as? NSScroller }.allSatisfy { $0.alphaValue == 0 })
+        clickMarker("block-toggle-" + long, in: window)
+        wait("collapse newest and shrink scrollbar range") {
+            output(long) == nil && scroll.documentView!.frame.height < height
+        }
+        clickMarker("block-toggle-" + long, in: window)
+        wait("reopen newest at last line") { output(long) != nil && atEnd() }
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: height / 2))
+        wait("history scroll pauses following") { !atEnd() && !marker(window.contentView!, "history-latest")!.isHidden }
+        precondition(header.convert(header.bounds, to: nil) == position)
+        clickMarker("history-latest", in: window)
+        wait("jump to last line") { atEnd() }
+        let initialFrame = window.frame
+        let initialHeight = scroll.contentSize.height
+        var resized = initialFrame
+        resized.size.height -= 48
+        window.setFrame(resized, display: true)
+        wait("keep last line visible on resize") { atEnd() && scroll.contentSize.height < initialHeight - 20 }
+        window.setFrame(initialFrame, display: true)
+        wait("restore height and keep following") { atEnd() && scroll.contentSize.height == initialHeight }
+        let failed = submit("printf 'failed\\n'; false")
+        wait("previous visible output stays open on failure") { output(long) != nil && output(failed)?.string == "failed" }
+        precondition(a.recent.last?.code == 1)
+        let next = submit("printf 'ready\\n'")
+        wait("three visible results above the prompt") {
+            output(next) != nil && output(failed) != nil && output(long) != nil && atEnd()
+        }
+        let newest = submit("seq 1 1600")
+        wait("new result takes the whole viewport") { output(newest) != nil && atEnd() }
+        let current = history()!
+        let foldedHeight = current.documentView!.frame.height
+        current.contentView.scroll(to: .zero)
+        wait("return to folded headers above the newest command") {
+            marker(window.contentView!, "block-toggle-" + long) != nil &&
+                output(long) == nil && output(failed) == nil && output(next) == nil
+        }
+        clickMarker("block-toggle-" + long, in: window)
+        wait("historical result shares the single scrollbar") {
+            guard let text = output(long) else { return false }
+            return text.enclosingScrollView === history() && text.visibleRect.maxY >= text.bounds.maxY - 1
+        }
+        let edge = current.documentVisibleRect.maxY
+        current.contentView.scroll(to: CGPoint(x: 0, y: edge - 12))
+        wait("next heading pushes the previous one away before folding") {
+            guard let old = marker(window.contentView!, "block-toggle-" + long),
+                let incoming = marker(window.contentView!, "block-toggle-" + failed) else { return false }
+            return old.frame.maxY == incoming.frame.minY && old.frame.intersection(current.documentVisibleRect).height == 12
+                && current.documentView!.frame.height > foldedHeight
+        }
+        current.contentView.scroll(to: CGPoint(x: 0, y: edge + 3))
+        wait("folding a reopened block preserves the next header position") {
+            guard let incoming = marker(window.contentView!, "block-toggle-" + failed) else { return false }
+            return current.documentView!.frame.height == foldedHeight &&
+                incoming.frame.minY - current.documentVisibleRect.minY == -3
+        }
+        current.contentView.scroll(to: .zero)
+        wait("manually reopened output returns folded") { output(long) == nil && !atEnd() }
+        clickMarker("history-latest", in: window)
+        wait("newer block below the viewport stayed open") { output(newest) != nil && atEnd() }
+        a.finder.open()
+        wait("native Find scrollback") { output(newest) == nil }
+        a.finder.close()
+        wait("restore inline history") { output(newest) != nil }
+        _ = submit("saved_prompt=$PS1; PS1='checks\\n> '")
+        let stamp = submit("date")
+        func checkPrompt(_ panel: NSWindow, _ label: String) {
+            wait("two-line prompt anchored after " + label) {
+                guard shell.window === panel,
+                    let surface = marker(panel.contentView!, "command-history") as? NSScrollView,
+                    let output = marker(panel.contentView!, "block-output-" + stamp),
+                    let header = marker(panel.contentView!, "block-toggle-" + stamp) else { return false }
+                let caret = shell.convert(shell.caretFrame, to: nil)
+                let gap = surface.convert(surface.bounds, to: nil).minY - caret.maxY
+                return caret.minY >= 0 && abs(gap - caret.height) <= 1 &&
+                    abs(surface.documentVisibleRect.maxY - output.frame.maxY - 6) <= 1 &&
+                    abs(output.frame.minY - header.frame.maxY - 5) <= 1
+            }
+        }
+        func resizeHistory(_ panel: NSWindow) {
+            let original = panel.frame
+            for size in [NSSize(width: 680, height: 450), NSSize(width: 970, height: 710), original.size] {
+                panel.setFrame(NSRect(origin: original.origin, size: size), display: true)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.18))
+                checkPrompt(panel, "resize to \(size)")
+            }
+        }
+        checkPrompt(window, "command completion")
+        resizeHistory(window)
+        workspace.detach(providers)
+        wait("detach with history") { workspace.detached && shell.window === workspace.terminalWindow }
+        let detached = workspace.terminalWindow!
+        checkPrompt(detached, "detach")
+        resizeHistory(detached)
+        try workspace.dock(.init("layout", workspace.saved.layout.id))
+        checkPrompt(window, "dock")
+        _ = submit("PS1=$saved_prompt; unset saved_prompt")
+        print("PASS compact block spacing and multiline prompt through embedded resize, detach, resize and dock")
+        workspace.saved.profiles[0].blocks = original
+        wait("disable blocks") { !a.commandHistoryEnabled }
+        precondition(a.hasControl && a.view === shell)
+        print("PASS unified command history, ANSI, sticky header handoff, viewport folding, follow, prompt and Find")
+    }
+    try checkBlocks()
     a.view!.send(txt: "printf 'αβγ-%d\\n' 123\r")
     wait("unicode") { a.screenText.contains("αβγ-123") && a.promptReady }
     let preview = NSHostingView(
@@ -694,6 +838,15 @@ import TerminalKit
     let b = workspace.active!
     wait("split") { b.hasControl && b.promptReady && a.view?.window === window }
     precondition(workspace.saved.layout.state(second).profile == workspace.saved.profiles[1].id)
+    var usage = workspace.saved
+    let development = usage.profiles[0].id
+    let monitoring = usage.profiles[1].id
+    usage.shells[first]?.defaultProfile = nil
+    precondition(usage.terminalCount(using: development) == 1)
+    precondition(usage.terminalCount(using: monitoring) == 1)
+    usage.shells[first]?.defaultProfile = monitoring
+    precondition(usage.terminalCount(using: monitoring) == 1, "Count a split terminal only once")
+    precondition(usage.terminalCount(using: development) == 0)
     try checkToolbar(window, detached: false, name: "split")
     click("magnifyingglass", in: window)
     wait("focused pane search") { b.finder.visible && !a.finder.visible }
@@ -1095,6 +1248,23 @@ import TerminalKit
     }
     workspace.settingsPage = .profiles
     checkPicker(panel)
+    let before = workspace.saved
+    let source = before.profiles[1]
+    workspace.showSettings(Providers(), page: .profiles, profile: source.id)
+    wait("selected profile") { workspace.profileToEdit == nil }
+    click(panel, "duplicate-profile")
+    wait("duplicate profile") { workspace.profiles.count == before.profiles.count + 1 }
+    var duplicate = workspace.profiles.last!
+    precondition(duplicate.id != source.id && duplicate.name == source.name + " copy")
+    duplicate.id = source.id
+    duplicate.name = source.name
+    precondition(duplicate == source)
+    click(panel, "new-profile")
+    wait("new profile") { workspace.profiles.count == before.profiles.count + 2 }
+    precondition(workspace.profiles.last?.theme == ShellPalette.midnight.id)
+    precondition(Workspace().profiles == workspace.profiles)
+    try workspace.publish(before)
+    print("PASS profile selection, duplicate, creation and persistence")
     panel.performClose(nil)
     workspace.editTerminal(workspace.saved.shells[id]!)
     checkPicker(workspace.editorWindow!)
