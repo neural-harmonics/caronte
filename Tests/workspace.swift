@@ -396,6 +396,8 @@ import TerminalKit
             context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
         if !restored.performKeyEquivalent(with: escape) { restored.sendEvent(escape) }
         wait("Escape closes Settings") { workspace.settingsWindow == nil }
+        // The child reads this temporary home immediately, before an asynchronous defaults write may finish.
+        precondition(defaults.synchronize(), "Could not persist Settings placement for relaunch")
         let child = Process()
         child.executableURL = Bundle.main.executableURL
         child.arguments = [home, "-mode", "System"]
@@ -933,7 +935,13 @@ import TerminalKit
         wait("terminal settings from child") { workspace.editorWindow?.title == "Edit Terminal" }
         workspace.editorWindow?.close()
         chooseMenu(menu(second).item(withTitle: "Profile")!.submenu!, "Edit Current Profile…")
-        precondition(workspace.settingsPage == .profiles && workspace.profileToEdit == workspace.saved.profiles[1].id)
+        // SwiftUI clears profileToEdit as soon as it consumes the request. Check the resulting editor.
+        wait("Monitoring profile editor from child pane") {
+            guard workspace.settingsPage == .profiles, let content = workspace.settingsWindow?.contentView else {
+                return false
+            }
+            return marker(content, "profile-editor-" + monitoring.uuidString) != nil
+        }
         workspace.settingsWindow?.close()
     }
     print("PASS right-click on sibling, pane-specific agent, Find, profile, settings, maximize and restore")
