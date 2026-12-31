@@ -28,8 +28,11 @@ Screen reads, command history, command execution, entering text and sending keyb
 
 ## Stay in control
 
-- Drag the divider to resize the conversation. **⌘I** or **Hide** collapses the panel while work continues. Reopen it if a row shows **Needs input**.
-- Use **Pause** and **Resume** to interrupt and continue the agent. **Stop** ends the agent request. Check the shell separately for processes that already started.
+- Use **Agent panel position** in the conversation header to choose **Dock Left**, **Dock Right** or **Dock Bottom**. Drag the divider to resize the conversation. Each pane starts with the panel below the shell and remembers your changes. Narrow panes temporarily put the panel at the bottom.
+- An amber lock marks the pane controlled by the agent, including while it waits for approval or more time. Typing, pasting and Control-C are discarded. You can still select, copy, scroll, search and work in other panes.
+- **⌘I** or **Hide** hides the conversation while the lock stays active. Click the lock to **Show Agent** or **Take control**. Taking control ends the request and returns keyboard focus to the shell. A command already running can continue.
+- Input unlocks when the request ends or the shell needs authentication. Enter passwords directly in the terminal.
+- **Pause** unlocks the shell. Typing into it ends the paused request and sends your input. Otherwise you can **Resume** the request. **Stop** ends it immediately.
 - After 24 steps, choose **Continue +24 steps**, **Unlimited for session** or **Stop**. To restore the step limit, open **Session permissions** and choose **Restore 24-step limit**.
 - The separate active-time limit offers **Continue +3 minutes** or **Stop**. Waiting for approvals and passive waits for tracked commands do not consume active execution time.
 
