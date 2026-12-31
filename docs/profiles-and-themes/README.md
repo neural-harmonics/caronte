@@ -25,7 +25,7 @@ Switch profiles in the same pane to compare the built-in palettes. The shell and
 | --- | --- |
 | Shared profile | All terminals and panes following this profile receive its changes for inherited fields. |
 | Saved terminal | **Terminal Settings…** selects a default profile and overrides individual fields for this terminal. Reset an individual field with its reset arrow, or choose **Reset All to Profile**. |
-| Specific pane | An explicitly selected profile takes precedence over the terminal’s overrides. Choose **Use Terminal Default** to rejoin the terminal’s settings. |
+| Specific pane | An explicitly selected profile controls appearance. A terminal-level **Command blocks** setting takes precedence across all panes. Choose **Use Terminal Default** to rejoin the terminal’s settings. |
 | Zoom | **⌘=** and **⌘−** adjust the pane’s text size on top of its profile. **⌘0** resets that adjustment. |
 
 For example, choose Development for the terminal, enlarge its font and assign Monitoring explicitly to a log pane. The log pane keeps the Monitoring font. Returning it to **Use Terminal Default** picks up the larger font.

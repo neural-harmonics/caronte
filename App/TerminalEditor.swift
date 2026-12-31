@@ -9,6 +9,7 @@ import UserNotifications
 struct TerminalEditor: View {
     @ObservedObject var workspace: Workspace
     private let request: NHEditorCloseRequest?
+    private let pane: UUID
     @AppStorage("appearance") private var mode = "System"
     @StateObject private var picker = NHFolderPickerModel()
     @State private var initial: Shell
@@ -21,7 +22,8 @@ struct TerminalEditor: View {
     @FocusState private var nameFocused: Bool
     private var appearance = NHAppearanceSettings()
 
-    init(workspace: Workspace, initial: Shell, request: NHEditorCloseRequest? = nil) {
+    init(workspace: Workspace, initial: Shell, pane: UUID? = nil, request: NHEditorCloseRequest? = nil) {
+        self.pane = pane ?? workspace.saved.layout(for: initial.id)?.focus ?? initial.id
         self.request = request
         self.workspace = workspace
         _initial = State(initialValue: initial)
@@ -41,7 +43,12 @@ struct TerminalEditor: View {
         let base =
             workspace.saved.profiles.first { $0.id == draft.defaultProfile }
             ?? workspace.saved.profiles[0]
-        return draft.applyingOverrides(to: base)
+        var result = draft.applyingOverrides(to: base)
+        if let state = workspace.saved.owner(of: pane)?.state(pane), state.terminal == draft.id,
+           let explicit = workspace.saved.profiles.first(where: { $0.id == state.profile }) {
+            result.blocks = draft.applyingOverrides(to: explicit, explicitProfile: true).blocks
+        }
+        return result
     }
 
     private var preview: some View {
@@ -51,7 +58,7 @@ struct TerminalEditor: View {
             Text(draft.title).lineLimit(1)
             NHTerminalThemeSample(
                 style: PaneStyle(profile: profile, palette: palette),
-                tracking: draft.integration != false, directory: draft.folder, project: workspace.themePreviewProject)
+                tracking: draft.tracksCommands, directory: draft.folder, project: workspace.themePreviewProject)
             Text("\(profile.name) · \(profile.points) pt · \(palette.id)").foregroundStyle(.secondary)
         }
     }
@@ -92,7 +99,7 @@ struct TerminalEditor: View {
                     ForEach(workspace.saved.profiles) { Text($0.name).tag(Optional($0.id)) }
                 }.labelsHidden()
             }
-            Text("Changes below apply only to this terminal. Panes with their own profile keep it.")
+            Text("Command blocks apply to all panes of this terminal. Panes with their own profile keep their appearance.")
                 .font(.caption).foregroundStyle(.secondary)
             NHTerminalStyleFields(profile: .constant(profile), item: $draft) { _ in
                 NHTerminalThemePicker(
@@ -100,12 +107,16 @@ struct TerminalEditor: View {
                     selection: Binding(
                         get: { draft.themeOverride ?? "" },
                         set: { draft.themeOverride = $0.isEmpty ? nil : $0 }
-                    ), inherits: true, tracking: draft.integration != false)
+                    ), inherits: true, tracking: draft.tracksCommands)
             }
             Divider()
             if draft.remote == nil {
                 NHTerminalIntegrationFields(
                     tracking: $draft.integration, notifications: $draft.notifications)
+                if draft.tracksCommands && workspace.runtimes[pane]?.link.shellIntegrationEnabled == false {
+                    Text("This shell started without command tracking. Restart it when ready to use command blocks.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             } else {
                 Text(
                     "Direct SSH uses your Mac’s OpenSSH configuration. Local command tracking is unavailable."
