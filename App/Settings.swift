@@ -284,6 +284,11 @@ private struct Preferences: View {
                     }
                     Button("Reset") { providers.preferred[name] = nil }
                 }
+                if let adapter = ProviderRegistry.shared.find(name), !adapter.settings.isEmpty, let path = providers.paths[name] {
+                    NHSetupFormRow(title: "", labelWidth: 64) {
+                        NHProviderConnections(provider: name, host: "This Mac", local: true, transport: .init(executable: path))
+                    }
+                }
             }
         }
     }

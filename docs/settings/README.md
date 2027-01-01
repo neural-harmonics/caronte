@@ -13,7 +13,30 @@ Press **⌘,** or choose **Settings…** from the menu bar icon. Select a tab ac
 
 ## Providers
 
-**Terminal Agent** lists the Claude and Codex executables. Choose a path manually with **Choose…** or restore automatic discovery with **Reset**. Sign in through the provider’s CLI. Select the provider and model for a particular conversation inside the [agent panel](../terminal-agent/README.md).
+Open **Terminal Agent** to check the executable for each provider. **Choose…** sets a path and **Reset** restores automatic discovery. Sign in to Claude Code or Codex through its CLI. [Choose the agent and model](../terminal-agent/README.md#choose-an-agent-and-model) separately in each terminal pane.
+
+### NHAgent engines
+
+Click **Engines…** beside NHAgent. Under **Available on this Mac**, click **Connect** to use a detected engine. Apple Foundation Models uses the system model on supported Macs. For Ollama or LM Studio, make sure the service has a model available.
+
+To add a connection manually, click **Add engine…**, choose **Local** or **Remote**, then select the engine. Enter the **Server address** when prompted. A remote server must be reachable from this Mac. For an OpenAI-compatible server, use its API base address, such as `https://server.example.com/v1`.
+
+Open **Advanced** to change the settings supported by that engine.
+
+| Setting | What to choose |
+| --- | --- |
+| **Name** | Give the connection a recognizable name for the agent picker. Leave it blank to use the suggested name. |
+| **Authentication** | Choose **None**, **Keychain** or **Environment reference**. Enter the item or variable name in **Credential reference**. For Keychain, leave the secret field blank to reuse an item. Save a new item before testing. |
+| **Preferred model** | Enter a model ID or use **Test Connection** to populate **Models**, then select one. |
+| **Automatically discover models** | Turn this off to list only the preferred model. Set its ID first. |
+| **Connection timeout** | Choose how long to wait for the server, from 1 to 300 seconds. |
+| **Start engine when needed** | For managed local engines, choose whether to start on demand. Use **Keep running** or select an idle interval before stopping. |
+
+**Test Connection** requests the model list. **Test Inference** sends a short test prompt to the preferred model. Click **Connect** for a new engine or **Save** for an edit. **Cancel** discards the draft.
+
+In **Connected engines**, use **Refresh** to check status or **Edit** to change a connection. The **…** menu lets you duplicate, disable, enable or remove it. Managed engines can also offer **Start**, **Stop**, **Restart** and **Unload preferred model**. Use **Save as copy…** under **Advanced** to keep both configurations.
+
+To review or forget saved context, use [**Manage memory…**](../terminal-agent/README.md#manage-nhagent-memory) beside **Engines…**.
 
 ## Terminal
 

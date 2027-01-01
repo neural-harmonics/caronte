@@ -1,6 +1,6 @@
 # Build, test and capture screenshots
 
-Caronte is a native SwiftUI and AppKit app for macOS 14 or later. The Xcode project embeds two local tools from Terminal Kit. **TerminalDaemon** hosts shell sessions and **TerminalTools** provides the agent’s Model Context Protocol (MCP) interface. Direct SSH uses the Mac’s OpenSSH client.
+Caronte is a native SwiftUI and AppKit app for macOS 26 or later. The Xcode project embeds two local tools from Terminal Kit. **TerminalDaemon** hosts shell sessions and **TerminalTools** provides the agent’s Model Context Protocol (MCP) interface. The separate `agent-providers/NHAgent` package builds the embedded `nh-agent` executable using the checked-in Swarm resolution. Direct SSH uses the Mac’s OpenSSH client.
 
 ## Build and run
 
@@ -70,7 +70,7 @@ sh Tests/workspace.sh Codex
 sh Tests/workspace.sh docs
 ```
 
-Run this in a graphical session on macOS 14.4 or later. For a hub build, set `CARONTE_BUILD_DIR=../nh-deployment/.build/caronte`. The guides and website share [one capture fixture](../../Tests/documentation.swift) and [a disposable shell workspace](../../Tests/website-demo.sh). The docs run adds the terminal editor, pane menu, host settings, light appearance, compact theme browser and repository sheet. It writes to `build/documentation/` unless you set `CARONTE_DOCS`. The default run contacts neither an SSH host nor an AI provider.
+Run this in a graphical session on macOS 26 or later. For a hub build, set `CARONTE_BUILD_DIR=../nh-deployment/.build/caronte`. The guides and website share [one capture fixture](../../Tests/documentation.swift) and [a disposable shell workspace](../../Tests/website-demo.sh). The docs run adds the terminal editor, pane menu, host settings, light appearance, compact theme browser and repository sheet. It writes to `build/documentation/` unless you set `CARONTE_DOCS`. The default run contacts neither an SSH host nor an AI provider.
 
 To include the Git example, run `CARONTE_THEME_EXAMPLE=1 sh Tests/workspace.sh docs`. This opt-in run connects to the public iTerm2 Color Schemes repository in the disposable workspace. It captures the folder picker in place of the empty URL form. Available folders and counts depend on the repository revision.
 
@@ -78,7 +78,7 @@ Review the captures at full size, especially pane boundaries, text, the popup me
 
 ### Capture the website
 
-Use a graphical session on macOS 14.4 or later. After a Debug build, run `sh Tests/workspace.sh website` from the Caronte checkout. For a hub build, use:
+Use a graphical session on macOS 26 or later. After a Debug build, run `sh Tests/workspace.sh website` from the Caronte checkout. For a hub build, use:
 
 ```sh
 CARONTE_BUILD_DIR=../nh-deployment/.build/caronte sh Tests/workspace.sh website

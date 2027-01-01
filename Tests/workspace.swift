@@ -912,7 +912,32 @@ import TerminalKit
     precondition(actions.item(withTitle: "Copy")?.isEnabled == false)
     chooseMenu(actions, "Terminal Agent")
     precondition(a.showAgent && !b.showAgent)
+    wait("agent choices") { marker(window.contentView!, "terminal-agent-choose-NHAgent") != nil }
+    precondition(a.agent.provider.isEmpty && b.agent.provider.isEmpty)
+    try capture(window.contentView!, name: "first-agent-choice")
+    func agentOptionsWindow() -> NSWindow? {
+        app.windows.first { panel in
+            panel.isVisible && panel.contentView.flatMap { marker($0, "terminal-agent-options-done") } != nil
+        }
+    }
+    precondition(agentOptionsWindow() == nil)
+    a.agent.request = "Explain my selection"
+    clickMarker("terminal-agent-choose-NHAgent", in: window)
+    wait("NHAgent opens model options") { a.agent.provider == "NHAgent" && agentOptionsWindow() != nil }
+    let setup = agentOptionsWindow()!
+    RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    try capture(setup.contentView!, name: "first-agent-options")
+    clickMarker("terminal-agent-options-done", in: setup)
+    wait("dismiss model options") { agentOptionsWindow() == nil }
+    precondition(a.agent.request == "Explain my selection" && !a.agent.running)
+    a.agent.request = ""
     a.toggleAgent()
+    chooseMenu(menu(first), "Terminal Agent")
+    RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    precondition(agentOptionsWindow() == nil)
+    precondition(a.showAgent && a.agent.provider == "NHAgent" && b.agent.provider.isEmpty)
+    a.toggleAgent()
+    print("PASS explicit pane-local agent choice opens model options once and preserves the draft")
     chooseMenu(menu(first), "Find…")
     precondition(a.finder.visible && !b.finder.visible)
     a.finder.close()

@@ -16,7 +16,7 @@ Caronte keeps your saved terminals in a **drawer**. Each terminal opens as a sin
 
 - [SSH hosts and login](ssh/README.md) — start a connection in the background, answer prompts and recover after a disconnect.
 - [Command tracking](command-tracking/README.md) — inspect local command output and receive completion notifications.
-- [Terminal Agent](terminal-agent/README.md) — choose a provider, review requests and control what the agent can do.
+- [Terminal Agent](terminal-agent/README.md) — [connect an NHAgent engine](settings/README.md#nhagent-engines), [choose an agent and model](terminal-agent/README.md#choose-an-agent-and-model), review requests and [manage memory](terminal-agent/README.md#manage-nhagent-memory).
 
 ## Personalize Caronte
 

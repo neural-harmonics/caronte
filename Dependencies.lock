@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "dependencies": {
     "agent-providers": {
-      "revision": "0166e04e28613db27bbe15d8e9ef345caba3b7b9"
+      "revision": "36f64c60b8d1cf5feac4a32b42b38a2ab1f51949"
     },
     "nh-ui": {
-      "revision": "ead8f4154eadb97f430e18bfd476e0815bd48681"
+      "revision": "5f4922e0c27a315a68dbcf808e17a3d962abdc3a"
     },
     "terminal-kit": {
-      "revision": "1671dd9d7c140f27374abfa0b3d3107a479552a4"
+      "revision": "72c162ab6e97c14aeb2e93df03a738fc768d0566"
     }
   }
 }
