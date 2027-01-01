@@ -70,7 +70,7 @@ sh Tests/workspace.sh Codex
 sh Tests/workspace.sh docs
 ```
 
-Run this in a graphical session on macOS 26 or later. For a hub build, set `CARONTE_BUILD_DIR=../nh-deployment/.build/caronte`. The guides and website share [one capture fixture](../../Tests/documentation.swift) and [a disposable shell workspace](../../Tests/website-demo.sh). The docs run adds the terminal editor, pane menu, host settings, light appearance, compact theme browser and repository sheet. It writes to `build/documentation/` unless you set `CARONTE_DOCS`. The default run contacts neither an SSH host nor an AI provider.
+Run this in a graphical session on macOS 26 or later. For a hub build, set `CARONTE_BUILD_DIR=../nh-deployment/.build/caronte`. The guides and website share [one capture fixture](../../Tests/documentation.swift) and [a disposable shell workspace](../../Tests/website-demo.sh). The docs run exercises the first-close sheet and selects a live pane from the expanded drawer. It captures the sheet, the expanded status and Sessions settings. It also adds the terminal editor, pane menu, host settings, light appearance, compact theme browser and repository sheet. It writes to `build/documentation/` unless you set `CARONTE_DOCS`. The default run contacts neither an SSH host nor an AI provider.
 
 To include the Git example, run `CARONTE_THEME_EXAMPLE=1 sh Tests/workspace.sh docs`. This opt-in run connects to the public iTerm2 Color Schemes repository in the disposable workspace. It captures the folder picker in place of the empty URL form. Available folders and counts depend on the repository revision.
 

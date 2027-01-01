@@ -4,6 +4,8 @@ Use the drawer to find a terminal, check progress or start a shell while you sta
 
 ![Terminals with Local and Remote group tabs, three running shells and a stopped SSH entry](../images/drawer.png)
 
+Filter the list by background activity, running commands or attention. Search also matches pane names, reported working directories and recognized tools. Click the status on a split terminal and choose a pane to return directly to it. See [Session management](../sessions/README.md) for status meanings.
+
 ## Set up a project group
 
 1. Click **+** in the tab bar and name the group.

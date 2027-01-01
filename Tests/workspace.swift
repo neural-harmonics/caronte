@@ -15,6 +15,7 @@ import TerminalKit
     let directory = Shell().recordDirectory.resolvingSymlinksInPath().path
     precondition(directory.hasPrefix(home + "/"), "\(directory) outside \(home)")
     let app = NSApplication.shared
+    UserDefaults.standard.set(SessionCloseChoice.keep.rawValue, forKey:SessionCloseChoice.key)
     let focusOnly = CommandLine.arguments.contains("--focus-only")
     if !app.isRunning {
         app.setActivationPolicy(.accessory)
@@ -329,7 +330,7 @@ import TerminalKit
         updates.localFeed = originalFeed
         precondition(updates.feedOverride == originalFeed && !updates.enabled)
         print("PASS manual Debug Sparkle feed and loopback validation")
-        precondition(pages == [.appearance, .drawer, .shortcuts, .updates, .agent, .defaults, .profiles, .themes, .hosts])
+        precondition(pages == [.appearance, .drawer, .sessions, .shortcuts, .updates, .agent, .defaults, .profiles, .themes, .hosts])
         for tab in SettingsTab.allCases {
             for page in tab.pages {
                 workspace.showSettings(providers, page: page)
@@ -595,10 +596,34 @@ import TerminalKit
         try workspace.detach(.init("terminal", first), providers: providers)
         precondition(workspace.windows.count == 1 && workspace.terminalWindow === floating)
         precondition(workspace.saved.shelf == true && workspace.drawer?.state.current == history)
+        if cycle == 0 {
+            UserDefaults.standard.removeObject(forKey:SessionCloseChoice.key)
+            floating.performClose(nil)
+            wait("first close explains background sessions") { floating.attachedSheet != nil }
+            floating.endSheet(floating.attachedSheet!, returnCode:.alertSecondButtonReturn)
+            wait("cancel close") { floating.attachedSheet == nil }
+            precondition(a.hasControl && SessionCloseChoice.preferred() == .ask)
+            UserDefaults.standard.set(SessionCloseChoice.stop.rawValue, forKey:SessionCloseChoice.key)
+            floating.performClose(nil)
+            wait("remembered stop still requires confirmation") { floating.attachedSheet != nil }
+            floating.endSheet(floating.attachedSheet!, returnCode:.alertFirstButtonReturn)
+            wait("cancel stop") { floating.attachedSheet == nil }
+            precondition(a.hasControl && workspace.terminalWindow === floating)
+            UserDefaults.standard.removeObject(forKey:SessionCloseChoice.key)
+        }
         click("xmark", in: floating)
+        if cycle == 0 {
+            wait("remember running shells") { floating.attachedSheet != nil }
+            let sheet = floating.attachedSheet!
+            clickMarker("session-remember",in:sheet)
+            floating.endSheet(sheet, returnCode:.alertFirstButtonReturn)
+        }
         wait("window close preserves shell") { workspace.terminalWindow == nil }
         precondition(workspace.saved.shelf == true && a.hasControl)
+        precondition(SessionCloseChoice.preferred() == .keep)
+        wait("closed shell appears in menu count") { workspace.sessions.background.contains(first) }
     }
+    print("PASS close, cancel, remember and count background sessions")
     try workspace.open(.init("terminal", first))
     wait("reopen after detach") { runtime?.view?.window === window }
     precondition(workspace.saved.shells[first]!.terminalRecord?.secret == firstSecret)
@@ -1187,7 +1212,16 @@ import TerminalKit
     let hidden = workspace.runtimes[background.id]!
     wait("background prompt") { hidden.link.hasControl && hidden.link.promptReady }
     precondition(hidden.view?.window == nil && workspace.saved.shelf == true)
+    wait("idle background pane") { workspace.sessions.values[background.id]?.kind == .idle }
     let identity = background.terminalRecord!.secret
+    hidden.view!.send(txt: "sleep 2; false\r")
+    wait("silent foreground work") { workspace.sessions.values[background.id]?.kind == .running }
+    wait("background failure") { workspace.sessions.values[background.id]?.exitCode == 1 }
+    hidden.view!.send(txt: "sleep 2 &\r")
+    wait("background job still running at prompt") { workspace.sessions.values[background.id]?.kind == .jobs }
+    wait("background job exit") { workspace.sessions.values[background.id]?.kind == .idle }
+    precondition(background.terminalRecord?.secret == identity)
+    print("PASS silent foreground command, failure and background child lifetime")
     var edited = background
     edited.blocksOverride = true
     try workspace.saveShell(edited, original: background)
@@ -1425,8 +1459,9 @@ import TerminalKit
     start()
     precondition(task != nil && runtime.task == task)
     wait("SSH prompt") { runtime.link.hasControl && runtime.link.readiness == .authentication }
+    wait("masked session summary") { workspace.sessions.values[shell.id]?.sensitive == true }
     precondition(!runtime.link.commandHistoryEnabled)
-    guard case .shell("Needs input") = status() else { fatalError("Missing SSH login prompt status") }
+    guard case .shell("Possible sign-in") = status() else { fatalError("Missing SSH login prompt status") }
     let identity = shell.terminalRecord!.secret
     start()
     precondition(workspace.saved.shelf == true && runtime.view?.window == nil)

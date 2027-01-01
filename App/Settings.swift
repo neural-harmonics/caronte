@@ -52,7 +52,7 @@ enum SettingsTab: String, CaseIterable {
 
     var pages: [SettingsPage] {
         switch self {
-        case .application: [.appearance, .drawer, .shortcuts, .updates]
+        case .application: [.appearance, .drawer, .sessions, .shortcuts, .updates]
         case .providers: [.agent]
         case .terminal: [.defaults, .profiles, .themes]
         case .ssh: [.hosts]
@@ -63,6 +63,7 @@ enum SettingsTab: String, CaseIterable {
 enum SettingsPage: String {
     case appearance = "Appearance"
     case drawer = "Drawer"
+    case sessions = "Sessions"
     case updates = "Updates"
     case shortcuts = "Shortcuts"
     case agent = "Terminal Agent"
@@ -85,9 +86,13 @@ extension Workspace {
             return
         }
         let placement = SettingsSizing()
+        // Closing a nonactivating panel can return keyboard focus to another app
+        // even when Settings was opened from Caronte's active drawer.
+        var style: NSWindow.StyleMask = [.borderless, .resizable, .miniaturizable]
+        if !NSApp.isActive { style.insert(.nonactivatingPanel) }
         let panel = SettingsPanel(
             contentRect: NSRect(origin: .zero, size: placement.sizing.minimum),
-            styleMask: [.borderless, .resizable, .miniaturizable, .nonactivatingPanel], backing: .buffered, defer: false)
+            styleMask: style, backing: .buffered, defer: false)
         panel.title = "Settings"
         panel.level = controller.window?.level ?? .normal
         panel.isReleasedWhenClosed = false
@@ -221,6 +226,8 @@ private struct Preferences: View {
 
     @ViewBuilder private var fields: some View {
         switch page {
+        case .sessions:
+            NHSessionSettings()
         case .updates:
             UpdateSettings()
         case .appearance:

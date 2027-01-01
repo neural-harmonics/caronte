@@ -9,7 +9,10 @@ Press **⌘,** or choose **Settings…** from the menu bar icon. Select a tab ac
 - **Appearance** changes the interface. Choose Graphite, Tide, Ember or Charcoal, set the material to Dark or Glass and select a Standard or Mini drag bar. Color mode can follow the system or stay Light or Dark.
 - **Drawer** controls presentation and display. Choose the current display or a particular monitor. Set the row height from 32 to 92 points in four-point increments and toggle live previews. The drawer’s **Rows** menu shares these preferences.
 - **Shortcuts** lets you [record a global key combination](../shortcuts/README.md) for **Show/Hide Drawer**. It starts unassigned.
+- **Sessions** sets the default window close action, menu bar visibility and session count. Enable the Dock attention badge or notifications here. Choose a sign-in reminder from one minute to one hour, or **Never**. [Review session behavior](../sessions/README.md).
 - **Updates** lets you choose Stable or Beta in signed Apple silicon releases.
+
+![Sessions settings for window close, background visibility and sign-in reminders](../images/sessions.png)
 
 ## Providers
 

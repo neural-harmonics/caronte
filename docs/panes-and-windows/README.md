@@ -34,6 +34,8 @@ Click **Detach** at the right end of the toolbar below the tabs, or use the draw
 
 ![A detached terminal with Dock in the upper left and split, search and agent controls in the title bar](../images/detached.png)
 
-Use the window’s close button to preserve the shells. To end one shell, choose **… → Close Pane** or press **⌘W** or **⇧⌘W** in that pane. Caronte asks for confirmation when work is active or its state is uncertain. On exit, focus moves to a surviving pane. After the last shell exits, reopening starts one fresh pane.
+Choose **Rename Pane…** from the pane menu to give a split a recognizable name. Clear the name to return to automatic naming.
+
+Use the window’s close button and choose **Keep Running** to preserve the shells. Review [session preferences](../sessions/README.md) to remember this choice. To end one shell, choose **… → Close Pane** or press **⌘W** or **⇧⌘W** in that pane. Caronte asks for confirmation when work is active or its state is uncertain. On exit, focus moves to a surviving pane. After the last shell exits, reopening starts one fresh pane.
 
 [Session management](../sessions/README.md) · [Keyboard shortcuts](../shortcuts/README.md) · [All guides](../README.md)
