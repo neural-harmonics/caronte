@@ -86,9 +86,13 @@ extension Workspace {
             return
         }
         let placement = SettingsSizing()
+        // Closing a nonactivating panel can return keyboard focus to another app
+        // even when Settings was opened from Caronte's active drawer.
+        var style: NSWindow.StyleMask = [.borderless, .resizable, .miniaturizable]
+        if !NSApp.isActive { style.insert(.nonactivatingPanel) }
         let panel = SettingsPanel(
             contentRect: NSRect(origin: .zero, size: placement.sizing.minimum),
-            styleMask: [.borderless, .resizable, .miniaturizable, .nonactivatingPanel], backing: .buffered, defer: false)
+            styleMask: style, backing: .buffered, defer: false)
         panel.title = "Settings"
         panel.level = controller.window?.level ?? .normal
         panel.isReleasedWhenClosed = false
