@@ -72,7 +72,7 @@ def render(path, sha, tag, unsigned, releases):
     parts = [body]
     if previous:
         parts.append(f"[Full changelog](https://github.com/{REPO}/compare/{previous}...{tag})")
-    parts += ["## Installation", install, "Requires macOS 14 or later on Apple silicon.",
+    parts += ["## Installation", install, "Requires macOS 26 or later on Apple silicon.",
               "## Build information",
               f"{tag} · {'Beta' if '-beta.' in tag else 'Stable'} · Release · arm64 · `{sha[:12]}`\n\n"
               "Verify the download with `shasum -a 256 -c SHA256SUMS` in the folder containing both files."]

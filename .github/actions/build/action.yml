@@ -47,11 +47,11 @@ runs:
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
           # The SwiftTerm plugin approval applies only to this reviewed dependency graph.
           shasum -a 256 -c <<'HASHES'
-          9b0c828ede13e11769941bf55edb4518a99aa4fdf3988151c74e26e8b6f52b25  caronte/CaronteApp.xcodeproj/project.pbxproj
+          663e92f9e45ba660c8fcf3982de0a3efbd7ae20af1b5748335d5f7982bac6c5b  caronte/CaronteApp.xcodeproj/project.pbxproj
           789aa6146b25388d990dc200285ee0722827aa213795e2c89ceb7356b999543f  caronte/CaronteApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
           a025760c8c1e39e602601b14a41b3ef6f795270dfb0a91b7d95f2fabd7f66847  nh-ui/Package.swift
           14a4089df3a7479270339714c67199e08d10586f907ae368f89bc72cbf9fac7b  terminal-kit/Package.swift
-          e67ed43bc8e4fb472deb455743a1d0e7f8bc213208237b08d627bab8c56282ef  agent-providers/Package.swift
+          f71c97966005077ef5457b303e566b080d580f88e34da52a01b09d5294b2060b  agent-providers/Package.swift
           HASHES
           cd caronte
           args=(-project CaronteApp.xcodeproj -scheme CaronteApp -derivedDataPath "$PWD/build"
@@ -84,7 +84,13 @@ runs:
       - name: Test SSH, workspace and signed updates
         working-directory: caronte
         shell: bash
-        run: sh Tests/run.sh --ci
+        run: |
+          set -eu
+          sh Tests/run.sh --ci
+          swift build --package-path ../agent-providers --product agent-provider-test
+          export NH_RUNTIME="$PWD/build/Build/Products/Debug/Caronte.app/Contents/MacOS/nh-agent"
+          export NH_TERMINAL_TOOLS="$(dirname "$NH_RUNTIME")/TerminalTools"
+          python3 -B ../agent-providers/Tests/Qualification/fixture.py
       - name: Select the beta distribution mode
         if: github.ref_type == 'tag'
         shell: bash
@@ -126,7 +132,7 @@ runs:
         run: |
           set -euo pipefail
           app="caronte/build/Build/Products/Release/Caronte.app"
-          for exe in Caronte TerminalDaemon TerminalTools; do
+          for exe in Caronte TerminalDaemon TerminalTools nh-agent; do
             test "$(lipo -archs "$app/Contents/MacOS/$exe")" = arm64
           done
           test -x "$app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
@@ -135,6 +141,9 @@ runs:
             test ! -e "$app/Contents/Resources/Remote/$payload"
           done
           test "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")" = "$PUBLIC_KEY"
+          codesign --verify --strict "$app/Contents/MacOS/nh-agent"
+          test "$("$app/Contents/MacOS/nh-agent" --version)" = "nh-agent 1.0.0"
+          test "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" = 26.0
           codesign --verify --deep --strict "$app"
           version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
           test "$version" = "$VERSION"

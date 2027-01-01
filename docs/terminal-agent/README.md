@@ -4,9 +4,33 @@ Use **⌘I** in a connected pane to ask a question about that shell. The convers
 
 ## Set up a provider
 
-1. Install and sign in to the Claude Code or Codex command-line tool you want to use.
-2. In **Settings → Providers → Terminal Agent**, check the detected executable. Use **Choose…** to select it manually or **Reset** to return to automatic discovery.
-3. Open a local terminal with [command tracking](../command-tracking/README.md). Press **⌘I** and click the provider name to choose the provider, model and available thinking options before sending a request.
+Open **Settings → Providers → Terminal Agent**. Caronte runs the provider on this Mac, even if the shell is connected over SSH.
+
+- **NHAgent** comes with Caronte. Choose **Engines…** and click **Connect** beside an available local engine, or choose **Add engine… → Remote** for a server. See [NHAgent engine settings](../settings/README.md#nhagent-engines) for addresses, authentication, startup and testing.
+- **Codex** and **Claude** use their own command-line tools. Install and sign in to the one you want on this Mac. If the executable shows **Unavailable**, click **Choose…** to locate it. **Reset** restores automatic discovery.
+
+## Choose an agent and model
+
+1. Open a connected pane and press **⌘I** or click the sparkles. Each new pane lists **NHAgent** first, followed by **Codex** and **Claude**. Nothing is selected. You can draft a question or attach output with **Explain**. **Send** stays disabled until you choose an agent.
+2. Click an agent to open its settings immediately. Your first choice keeps your draft and attachment.
+3. For **NHAgent**, choose a **Connection** to enable **Model**. The picker selects the connection’s preferred model if listed, otherwise the first model. Open **Model** to change it.
+4. Use **Search models** to filter by name or ID. Choose **Refresh models** if the list is stale. Where offered, **Provider default** lets the provider choose.
+5. If **Thinking** is available, choose a level supported by the model. Changing models resets this choice.
+6. Click **Done** to return to your draft. Review it and click **Send** when ready.
+
+![NHAgent settings showing an example local connection and model](../images/terminal-agent-settings.png)
+
+Click the agent’s name to reopen settings. Hiding and reopening the panel keeps the choice in that pane. **Switching providers clears the pane’s conversation, attachment and session permissions** and resets its model and thinking level. To keep the conversation, choose a different provider in another pane.
+
+If the list is empty, check that the engine is enabled and has a model available. Use **Edit → Test Connection** in [Engines](../settings/README.md#nhagent-engines). After editing a connection, refresh the list and select the current model again.
+
+## Manage NHAgent memory
+
+NHAgent saves context automatically so you can continue a conversation. Caronte, Virgy and the NHAgent CLI share your account’s memory on this Mac, even when the model runs on a remote server. Archiving a chat in Virgy keeps its transcript and leaves NHAgent’s memory in place. Each Terminal Agent pane manages its own conversation separately.
+
+To forget a conversation or free up space, open **Settings → Providers → Terminal Agent** and choose **Manage memory…** beside **NHAgent**. Check the engine, model, date and size, then choose **Forget… → Forget conversation**. If a conversation is **In use**, wait for it to finish or exit the CLI chat, then click **Refresh**.
+
+Forgetting permanently removes only the selected context. **Cancel** keeps it. Your transcripts, running terminals, shell history, engine settings and credentials stay intact.
 
 ## Ask a focused question
 

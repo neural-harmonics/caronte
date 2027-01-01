@@ -1,6 +1,6 @@
 # Your first terminal
 
-Start with a local shell on macOS 14 or later. If you have the source checkout, follow [Build and run](../developer/README.md) first. You can complete this walkthrough without configuring SSH or an AI provider.
+Start with a local shell on macOS 26 or later. If you have the source checkout, follow [Build and run](../developer/README.md) first. You can complete this walkthrough without configuring SSH or an AI provider.
 
 ## Create a workspace
 
