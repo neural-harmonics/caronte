@@ -199,12 +199,14 @@ struct PaneToolbar: View {
             } else {
                 Circle().fill(link.status == "Running" ? Color.green : .orange).frame(width: 8, height: 8)
             }
-            Text(name).fontWeight(.semibold).truncationMode(.middle)
+            Text(owner?.state(id).displayName ?? name).fontWeight(.semibold).truncationMode(.middle)
             if !compact {
                 Text(directory).truncationMode(.head)
                     .foregroundStyle(placement == .detached ? Color.secondary : appearance.palette.accent)
             }
-            if link.status != "Running" {
+            if let activity = workspace.sessions.activity(for:id), activity.live {
+                NHSessionStatus(activity, compact:compact).fixedSize()
+            } else if link.status != "Running" {
                 Text(link.status).foregroundStyle(.secondary).truncationMode(.tail)
             }
         }
@@ -231,6 +233,11 @@ struct PaneToolbar: View {
         Menu {
             if placement == .detached { Button("Open SSH Shell", action: openSSH) }
             if includeProfile { profile }
+            Button("Rename Pane…") {
+                NHSessionDialog.rename(owner?.state(id).displayName) { value in
+                    workspace.updatePane(id) { $0.displayName = value }
+                }
+            }
             ForEach([true, false], id: \.self) { right in
                 NHPaneSplitMenu(
                     right: right, profiles: workspace.saved.profiles,

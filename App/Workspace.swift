@@ -1,3 +1,4 @@
+import Combine
 import NHDrawer
 import NHTerminalUI
 import NHUI
@@ -300,7 +301,54 @@ struct SavedWorkspace: Codable {
 }
 
 @MainActor final class Workspace: ObservableObject {
+    let sessions = SessionActivityFeed()
+    private var visibility: AnyCancellable?
     @Published private var snapshot = SavedWorkspace()
+
+    func panes(_ layout: TerminalLayout) -> [SessionPane] {
+        layout.tree.terminals.compactMap { id in
+            guard let shell = saved.paneShell(id) else { return nil }
+            let link = runtimes[id]?.link
+            let state = sessions.activity(for:id) ?? SessionActivity(.unknown, live: link?.hasControl == true)
+            let context = shell.remote?.destination ?? (shell.folder as NSString).abbreviatingWithTildeInPath
+            return SessionPane(id: id, name: layout.state(id).displayName ?? saved.legacyPanes?[id]?.name,
+                               context: context, activity: state)
+        }
+    }
+
+    func refreshVisibility() {
+        let hidden = saved.layouts.filter { layout in
+            if let window = windows[layout.id] { return !window.isVisible || window.isMiniaturized }
+            return saved.layout.id != layout.id || saved.shelf == true ||
+                controller.window?.isVisible != true || controller.window?.isMiniaturized == true
+        }
+        sessions.setHidden(Set(hidden.flatMap { $0.tree.terminals }))
+    }
+
+    func reveal(_ id: UUID) {
+        guard let layout = saved.owner(of:id), let record = saved.paneShell(id)?.sessionRecord,
+              sessions.observes(record), sessions.values[id]?.live == true else {
+            issue = "This session is no longer available. Open the saved terminal to start again."
+            controller.show()
+            return
+        }
+        do {
+            let current = try resolve(layout.resource)
+            guard current.tree.terminals.contains(id), saved.paneShell(id)?.terminalRecord == record else {
+                throw NHDrawerError.stale
+            }
+            focusPane(id)
+            maximized[current.id] = nil
+            if let window = windows[current.id] { foreground(window,layoutID:current.id) }
+            else { try open(current.resource); controller.show(focusingContent:true) }
+            sessions.acknowledge(id)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.saved.owner(of:id)?.focus == id, let view = self.runtimes[id]?.view,
+                      view.window?.attachedSheet == nil else { return }
+                view.window?.makeFirstResponder(view)
+            }
+        } catch { issue = error.localizedDescription }
+    }
     var saved: SavedWorkspace {
         get { snapshot }
         set {
@@ -386,7 +434,7 @@ struct SavedWorkspace: Codable {
             remove(id)
         } else if !link.hasControl || request.record == nil {
             issue = "Reconnect the pane before stopping its shell."
-        } else if !link.promptReady || link.activity.started != nil || link.alternate || request.shell.startupCommand != nil
+        } else if sessions.values[id]?.kind == .jobs || !link.promptReady || link.activity.started != nil || link.alternate || request.shell.startupCommand != nil
             || link.activity.directory == nil || link.agent.running || link.agent.paused || link.agent.restartOffer != nil {
             confirm = request
         } else {
@@ -437,7 +485,16 @@ struct SavedWorkspace: Codable {
             } else {
                 snapshot = restored
             }
-            for id in saved.layouts.flatMap({ $0.tree.terminals }) { runtimes[id] = PaneRuntime() }
+            sessions.changed = { [weak self] in
+                self?.sessions.updateDockBadge()
+                self?.objectWillChange.send()
+            }
+            visibility = SessionActivityFeed.observeVisibility { [weak self] in self?.refreshVisibility() }
+            for id in saved.layouts.flatMap({ $0.tree.terminals }) {
+                runtimes[id] = PaneRuntime()
+                if let record = saved.paneShell(id)?.sessionRecord { sessions.observe(record) }
+            }
+            refreshVisibility()
         } catch {
             loadFailed = true
             issue =
@@ -454,6 +511,7 @@ struct SavedWorkspace: Codable {
         let old = resources
         try store.save(next)
         snapshot = next
+        refreshVisibility()
         if old != resources {
             do { try drawer?.reconcile(resources) } catch { issue = error.localizedDescription }
         }
@@ -683,6 +741,16 @@ struct SavedWorkspace: Codable {
             link.status = "Disconnected"
             return
         }
+        runtime.observation = link.$status.removeDuplicates()
+            .combineLatest(link.agent.objectWillChange.receive(on: DispatchQueue.main)
+                .map { [weak link] _ in link?.agent.activity == .needsInput }
+                .prepend(link.agent.activity == .needsInput).removeDuplicates())
+            .receive(on: DispatchQueue.main).sink { [weak self, weak runtime] status, waiting in
+                guard let self, let runtime, self.runtimes[id] === runtime else { return }
+                if status == "Running", let record = self.saved.paneShell(id)?.sessionRecord { self.sessions.observe(record) }
+                self.sessions.setNeedsInput(waiting, for: id)
+                self.objectWillChange.send()
+            }
         let existingOnly = reattaching.contains(id) || needsSessionCheck(shell)
         if existingOnly { reattaching.insert(id) }
         link.onRestart = { [weak self] in
@@ -692,6 +760,9 @@ struct SavedWorkspace: Codable {
         link.onExit = { [weak self, weak runtime] in
             Task { @MainActor [weak runtime] in
                 guard let self, let runtime, self.runtimes[id] === runtime else { return }
+                if shell.remote != nil && runtime.link.status == "Finished (255)" {
+                    self.sessions.receive(id, SessionActivity(.disconnected, live: false))
+                }
                 if freshOnly && shell.remote != nil && runtime.view?.window == nil
                     && runtime.link.status == "Finished (255)" {
                     self.issue = "SSH ended for " + shell.title + ". Check the host and choose Open to retry interactively."
@@ -752,6 +823,7 @@ struct SavedWorkspace: Codable {
     }
 
     private func discardRuntime(_ id: UUID) {
+        if saved.owner(of:id) == nil || sessions.values[id]?.live == true { sessions.forget(id) }
         reattaching.remove(id)
         let runtime = runtimes.removeValue(forKey: id)
         runtime?.task?.cancel()

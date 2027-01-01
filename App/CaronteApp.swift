@@ -14,6 +14,8 @@ import TerminalKit
         @StateObject private var workspace = Workspace()
     #endif
     @StateObject private var providers = Providers()
+    @AppStorage(SessionCloseChoice.showMenu) private var showMenu = true
+    @AppStorage(SessionCloseChoice.count) private var showCount = true
     @AppStorage("appearance") private var appearance = "System"
     private var scheme: ColorScheme? {
         switch appearance {
@@ -103,7 +105,24 @@ import TerminalKit
                 Button("Explain Screen") { workspace.active?.explain(nil) }
             }
         }
-        MenuBarExtra("Caronte", systemImage: "terminal") {
+        MenuBarExtra(isInserted:$showMenu) {
+            let count = workspace.sessions.background.count
+            let attention = workspace.sessions.attention
+            if count > 0 {
+                Text("\(count) background sessions · \(attention.count) need attention")
+                let layouts = workspace.saved.layouts.filter {
+                    !workspace.sessions.background.isDisjoint(with:$0.tree.terminals)
+                }.sorted {
+                    !attention.isDisjoint(with:$0.tree.terminals) && attention.isDisjoint(with:$1.tree.terminals)
+                }
+                ForEach(Array(layouts.prefix(6))) { layout in
+                    let panes = workspace.panes(layout).filter { $0.activity.live }
+                    if let target = panes.first(where:{ attention.contains($0.id) }) ?? panes.priorityPane {
+                        Button(layout.name + " — " + target.activity.label) { workspace.reveal(target.id) }
+                    }
+                }
+                Divider()
+            }
             Button("Show/Hide Drawer") { workspace.controller.toggle() }
             Button("New Terminal…") {
                 workspace.controller.show()
@@ -114,6 +133,11 @@ import TerminalKit
             Divider()
             UpdateButton()
             Button("Quit Caronte") { NSApp.terminate(nil) }
+        } label: {
+            HStack {
+                Image(systemName:workspace.sessions.attention.isEmpty ? "terminal" : "terminal.fill")
+                if showCount && !workspace.sessions.background.isEmpty { Text(String(workspace.sessions.background.count)) }
+            }.accessibilityLabel("Caronte, \(workspace.sessions.background.count) background sessions")
         }
     }
 }

@@ -35,6 +35,8 @@ Enter an absolute remote directory such as `/var/log` manually. A custom directo
 
 **Forget Host…** removes the saved destination while existing connections can continue running. Affected entries show **SSH unavailable**. Use **Restore Host** in Settings to make them available again.
 
-Closing the window or choosing **Keep Running** on quit can preserve a connected SSH process. A broken connection ends that session. If you use a remote multiplexer such as `tmux`, start your long job inside it and reattach after logging in again.
+**SSH process** confirms only that the local client is running. **Possible sign-in** is a hint. Caronte cannot reliably see a remote privileged prompt, idle time or jobs running beyond the SSH client. Review the pane before leaving it unattended. See [Session management](../sessions/README.md) for optional reminders.
+
+Choosing **Keep Running** on window close or **Keep Running & Quit** on quit can preserve a connected SSH process. A broken connection ends that session. If you use a remote multiplexer such as `tmux`, start your long job inside it and reattach after logging in again.
 
 [Session management](../sessions/README.md) · [Troubleshooting](../troubleshooting/README.md) · [All guides](../README.md)

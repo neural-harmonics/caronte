@@ -38,6 +38,7 @@ import TerminalKit
         let defaults = UserDefaults.standard
         for (key, value) in ["theme": "Graphite", "dragBarStyle": "Mini", "appearance": "Dark",
             "drawerPresentation": "Center", "surfaceTreatment": "Dark"] { defaults.set(value, forKey: key) }
+        defaults.set(SessionCloseChoice.keep.rawValue, forKey:SessionCloseChoice.key)
         defaults.set(76, forKey: "drawerRowHeight")
         defaults.set(true, forKey: "terminalPreviews")
         workspace = Workspace()
@@ -225,10 +226,46 @@ import TerminalKit
         detached.setContentSize(terminal.frame.size)
         detached.center()
         try await capture("detached", detached, panes: panes)
+        if docs {
+            UserDefaults.standard.removeObject(forKey:SessionCloseChoice.key)
+            detached.performClose(nil)
+            try await wait("first close sheet") { detached.attachedSheet != nil }
+            let sheet = detached.attachedSheet!
+            try await Task.sleep(for:.milliseconds(450))
+            try captureContent(sheet,name:"session-close")
+            detached.endSheet(sheet,returnCode:.alertSecondButtonReturn)
+            try await wait("cancel close") { detached.attachedSheet == nil }
+            UserDefaults.standard.set(SessionCloseChoice.keep.rawValue,forKey:SessionCloseChoice.key)
+        }
         detached.performClose(nil)
         try await wait("closed terminal") { workspace.terminalWindow == nil }
         try await capture("running", shelf)
-        try workspace.open(resource)
+        if docs {
+            func click(_ identifier: String) async throws {
+                func find(_ view: NSView) -> NSView? {
+                    if view.identifier?.rawValue == identifier { return view }
+                    return view.subviews.lazy.compactMap { find($0) }.first
+                }
+                try await wait(identifier) { find(shelf.contentView!) != nil }
+                let view = find(shelf.contentView!)!
+                let point = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    shelf.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: shelf.windowNumber,
+                        context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+                }
+            }
+            try await click("session-pane-disclosure")
+            try await capture("session-panes", shelf)
+            try await click("session-focus-" + monitorID.uuidString)
+            try await wait("focused surviving log pane") {
+                workspace.saved.layout.focus == monitorID && monitor.view?.window === shelf &&
+                shelf.firstResponder === monitor.view && panes.allSatisfy { $0.hasControl }
+            }
+            workspace.focusPane(shell.id)
+        } else {
+            try workspace.open(resource)
+        }
         try await capture("reopened", shelf, panes: panes)
         guard !monitor.promptReady, monitor.screenText.contains("tasks.txt") else {
             throw RemoteFailure("The live log did not survive window close")
@@ -274,7 +311,9 @@ import TerminalKit
         detail.performClose(nil)
         shelf.orderOut(nil)
 
-        for (page, name) in [(SettingsPage.profiles, "profiles"), (.themes, "color-themes")] {
+        var destinations = [(SettingsPage.profiles, "profiles"), (SettingsPage.themes, "color-themes")]
+        if docs { destinations.append((.sessions, "sessions")) }
+        for (page, name) in destinations {
             workspace.settingsPage = page
             let settings = window(SettingsContent {}, width: 940, height: 575)
             try await capture(name, settings)

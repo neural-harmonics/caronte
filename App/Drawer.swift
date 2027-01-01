@@ -30,7 +30,17 @@ struct Drawer: View {
         return workspace.saved.shells[resource.id]?.title ?? "Terminal"
     }
 
+    @State private var filter = SessionFilter.all
+    @State private var expanded: UUID?
     var results: [NHDrawerResourceID] {
+        guard filter != .all else { return matches }
+        return matches.filter { resource in
+            guard let layout = workspace.saved.layout(for:resource.id) else { return false }
+            return filter.includes(workspace.panes(layout),background:workspace.sessions.hidden.contains(layout.focus))
+        }
+    }
+
+    private var matches: [NHDrawerResourceID] {
         let query = service.state.search
         if query.isEmpty { return group?.members ?? all }
         return all.compactMap { resource -> (NHDrawerResourceID, Int, String)? in
@@ -39,10 +49,14 @@ struct Drawer: View {
             let fields = ([workspace.saved.shells[resource.id]].compactMap { $0 } + ids.compactMap(workspace.saved.paneShell)).flatMap {
                 [$0.title, $0.folder, $0.unavailableHost ?? $0.remote?.destination ?? "Local"]
             }
+            let context = ids.flatMap { id in
+                [workspace.saved.owner(of:id)?.state(id).displayName, workspace.sessions.values[id]?.process,
+                 workspace.sessions.values[id]?.directory].compactMap { $0 }
+            }
             let name = title(resource)
             guard
                 let rank = NHDrawerSearch.rank(
-                    query, title: name, metadata: (fields + names).joined(separator: " · "))
+                    query, title: name, metadata: (fields + names + context).joined(separator: " · "))
             else { return nil }
             return (resource, rank, name)
         }.sorted {
@@ -95,6 +109,9 @@ struct Drawer: View {
     private func snapshot(_ tree: TerminalTree) -> AnyView {
         switch tree {
         case .pane(let id):
+            if workspace.sessions.values[id]?.sensitive == true {
+                return AnyView(Color.secondary.opacity(0.1).overlay(Image(systemName:"lock.shield")))
+            }
             guard let record = workspace.saved.paneShell(id)?.sessionRecord else {
                 return AnyView(Color.secondary.opacity(0.15).overlay(Image(systemName: "terminal")))
             }
@@ -128,56 +145,73 @@ struct Drawer: View {
             }
             return AnyView(NHHoverPreview { snapshot(tree) })
         }
-        return NHDrawerItemRow(minimumLeading: 360, preview: preview) {
-            Button {
-                open(resource)
-            } label: {
-                let hosts =
-                    tree?.terminals.compactMap(workspace.saved.paneShell).map {
-                        $0.unavailableHost ?? $0.remote?.destination ?? "Local"
-                    } ?? []
-                NHTerminalRowLabel(
-                    title: title(resource), layout: shell == nil,
-                    host: Set(hosts).sorted().joined(separator: " · "), folder: shell?.folder ?? "",
-                    tint: nhTerminalTint(shell?.customColor, fallback: shell?.color ?? .mint),
-                    search: service.state.search.isEmpty ? nil : (service.state.search, appearance.palette.accent))
-            }.buttonStyle(.plain)
-        } status: {
-            if workspace.endingTerminals.contains(resource.id) {
-                Text("Stopping…")
-            } else if let shell, let layout, layout.tree.terminals.count == 1, let runtime = workspace.runtimes[layout.focus] {
-                RuntimeStatus(shell: shell, runtime: runtime, running: workspace.hasSessions(layout)) {
-                    workspace.startInBackground(shell)
+        let panes = layout.map(workspace.panes) ?? []
+        let inline = presentation == .center
+        let current = panes.filter { $0.activity.live }
+        return VStack(spacing:0) {
+            NHDrawerItemRow(minimumLeading: 360, minimumStatus: 184, preview: preview) {
+                Button {
+                    open(resource)
+                } label: {
+                    let hosts =
+                        tree?.terminals.compactMap(workspace.saved.paneShell).map {
+                            $0.unavailableHost ?? $0.remote?.destination ?? "Local"
+                        } ?? []
+                    NHTerminalRowLabel(
+                        title: title(resource), layout: shell == nil,
+                        host: Set(hosts).sorted().joined(separator: " · "), folder: panes.priorityPane?.activity.directory ?? shell?.folder ?? "",
+                        tint: nhTerminalTint(shell?.customColor, fallback: shell?.color ?? .mint),
+                        search: service.state.search.isEmpty ? nil : (service.state.search, appearance.palette.accent),
+                        sessionDetail: panes.count > 1 ? "\(panes.count) panes" : (current.first?.activity.process ?? "Terminal"))
+                }.buttonStyle(.plain)
+            } status: {
+                if workspace.endingTerminals.contains(resource.id) {
+                    Text("Stopping…")
+                } else if !current.isEmpty && (panes.count > 1 || workspace.runtimes[resource.id]?.link.agent.activity == nil) {
+                    NHSessionSummary(panes, expand:inline ? {
+                        expanded = expanded == resource.id ? nil : resource.id
+                    } : nil, focus:workspace.reveal)
+                } else if let shell, let layout, layout.tree.terminals.count == 1, let runtime = workspace.runtimes[layout.focus] {
+                    if panes.first?.activity.kind == .disconnected { Text("Disconnected") }
+                    RuntimeStatus(shell: shell, runtime: runtime, running: workspace.hasSessions(layout)) {
+                        workspace.startInBackground(shell)
+                    }
+                } else if let layout {
+                    let ids = layout.tree.terminals
+                    NHTerminalShelfStatus.layout(
+                        running: ids.filter { workspace.saved.paneShell($0)?.sessionRecord != nil }.count, total: ids.count)
                 }
-            } else if let layout {
-                let ids = layout.tree.terminals
-                NHTerminalShelfStatus.layout(
-                    running: ids.filter { workspace.saved.paneShell($0)?.sessionRecord != nil }.count, total: ids.count)
+            } actions: {
+                let owner = layout?.id
+                NHTerminalRowActions(
+                    id: resource.id, title: title(resource),
+                    detached: owner.flatMap { workspace.windows[$0] } != nil,
+                    open: { open(resource) },
+                    detach: {
+                        perform { try workspace.detach(resource, providers: providers) }
+                    },
+                    dock: { perform { try workspace.dock(resource) } })
+                Menu {
+                    actions(resource)
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).nhDrawerControl("More actions")
+            }.contextMenu { actions(resource) }.draggable(service.dragToken(for: resource))
+                .disabled(workspace.endingTerminals.contains(resource.id))
+            if inline, expanded == resource.id, panes.count > 1 {
+                Divider().padding(.horizontal,12)
+                NHSessionPanes(panes,activate:workspace.reveal).padding(8)
+                    .background(appearance.palette.surface,in:RoundedRectangle(cornerRadius:10))
             }
-        } actions: {
-            let owner = layout?.id
-            NHTerminalRowActions(
-                id: resource.id, title: title(resource),
-                detached: owner.flatMap { workspace.windows[$0] } != nil,
-                open: { open(resource) },
-                detach: {
-                    perform { try workspace.detach(resource, providers: providers) }
-                },
-                dock: { perform { try workspace.dock(resource) } })
-            Menu {
-                actions(resource)
-            } label: {
-                Image(systemName: "ellipsis")
-            }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).nhDrawerControl("More actions")
-        }.contextMenu { actions(resource) }.draggable(service.dragToken(for: resource))
-            .disabled(workspace.endingTerminals.contains(resource.id))
+        }
     }
 
     private var shelf: some View {
         VStack {
             HStack {
-                Text(group?.title ?? "Terminals").font(.headline)
+                Text(group?.title ?? "Terminals").font(.headline).lineLimit(1)
+                NHSessionFilter($filter)
                 Spacer()
                 TextField("Search", text: Binding(get: { service.state.search }, set: service.search))
                     .frame(
@@ -197,7 +231,7 @@ struct Drawer: View {
                 )
             } else {
                 let compact = presentation == .compact
-                if !compact { NHResourceHeader() }
+                if !compact { NHResourceHeader(sessions:true) }
                 ScrollView {
                     NHDrawerGrid(compact: compact) {
                         ForEach(results, id: \.self) { row($0).nhCompactCardOutline(compact) }
@@ -351,7 +385,7 @@ struct RuntimeStatus: View {
 
     var status: NHTerminalShelfStatus {
         if shell.unavailableHost != nil { return .shell("SSH unavailable") }
-        if shell.remote != nil && link.readiness == .authentication { return .shell("Needs input") }
+        if shell.remote != nil && link.readiness == .authentication { return .shell("Possible sign-in") }
         if let activity = agent.activity { return .agent(activity) }
         if !running && runtime.canStartInBackground {
             return .start(layout: false, action: start)

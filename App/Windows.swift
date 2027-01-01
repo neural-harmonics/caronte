@@ -1,4 +1,5 @@
 import NHDrawer
+import NHTerminalUI
 import NHUI
 import NHWindows
 import SwiftUI
@@ -19,10 +20,19 @@ import TerminalKit
         guard !live.isEmpty else { return .terminateNow }
         let requests = live.compactMap { workspace.confirmation(.close, for: $0.id) }
         let alert = NSAlert()
-        alert.messageText = "Leave shells running?"
-        alert.informativeText = "End Sessions stops running work in Caronte."
-        alert.addButton(withTitle: "Keep Running")
-        alert.addButton(withTitle: "End Sessions").hasDestructiveAction = true
+        alert.messageText = "Quit Caronte?"
+        let ids = Set(live.map(\.id))
+        let summaries = workspace.saved.layouts.compactMap { layout -> String? in
+            let panes = workspace.panes(layout).filter { ids.contains($0.id) }
+            return panes.isEmpty ? nil : layout.name + " — " + panes.activitySummary
+        }
+        let verified = ids.filter { workspace.sessions.values[$0]?.live == true }.count
+        let unknown = verified == ids.count ? "" : " · \(ids.count - verified) unconfirmed"
+        alert.informativeText = "\(verified) live sessions" + unknown + "\n" +
+            summaries.prefix(6).joined(separator:"\n") +
+            "\n\nKeep Running leaves sessions on this Mac. Reopen Caronte to reconnect. Monitoring stops when you quit. Restarting your Mac ends local sessions. SSH can disconnect."
+        alert.addButton(withTitle: "Keep Running & Quit")
+        alert.addButton(withTitle: "End All & Quit").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         return resolve(alert.runModal(), workspace: workspace, requests: requests) {
             sender.reply(toApplicationShouldTerminate: $0)
@@ -213,8 +223,10 @@ private final class LayoutWindow: NSWindow, NSWindowDelegate {
         if drawerWindow != nil { level = .normal }
     }
 
+    var closeTerminal: (() -> Void)?
     var request: NHEditorCloseRequest?
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if let closeTerminal { closeTerminal(); return false }
         guard let request else { return true }
         request.handler?()
         return false
@@ -239,7 +251,7 @@ extension Workspace {
             foreground(window, layoutID: owner)
             return
         }
-        window.performClose(nil)
+        window.close()
         try open(resource)
         controller.show(focusingContent: true)
     }
@@ -320,10 +332,25 @@ extension Workspace {
             window.standardWindowButton(type)?.isHidden = true
         }
         window.animationBehavior = .none
+        window.delegate = window
+        window.closeTerminal = { [weak self, weak window] in
+            guard let self, let window, let current = self.saved[layout:id],
+                  let shell = self.saved.shells[current.terminalID] else { return }
+            let targets = self.sessionTargets(in:current.terminalID)
+            guard !targets.isEmpty else { window.close(); return }
+            do {
+                let request = try self.terminalRequest(.stop,for:shell)
+                let ids = Set(targets.map(\.id))
+                NHSessionDialog.close(window, panes:self.panes(current).filter { ids.contains($0.id) },
+                    settings:"Settings → Application → Sessions", keep:{ window.close() },
+                    stop:{ try await self.endTerminal(request) })
+            } catch { self.issue = error.localizedDescription }
+        }
         window.didClose = { [weak self, weak window] in
             guard let self, self.windows[id] === window else { return }
             if self.saved.layout.id == id && self.saved.shelf != true { self.saved.shelf = true }
             self.windows[id] = nil
+            self.refreshVisibility()
             if self.saved.layout.id == id { self.drawerMount = UUID() }
         }
         windows[id] = window
@@ -341,6 +368,7 @@ extension Workspace {
             "Caronte.layout." + id.uuidString, minimum: CGSize(width: 580, height: 420),
             origin: controller.window?.screen, protectsUserFrame: true)
         foreground(window, layoutID: id)
+        refreshVisibility()
     }
 }
 
