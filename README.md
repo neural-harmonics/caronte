@@ -16,7 +16,7 @@ Caronte runs on macOS 26 or later. Local shells work without an AI provider or a
 2. Press **⌘D** to split right. Press **⇧⌘D** to split the focused pane down.
 3. Choose **Detach** to move the whole terminal into its own window. Close the window and choose **Open** in the drawer to return to the same running panes.
 
-**⌘W ends the focused pane.** Use the window close button when you want its shells to keep running.
+**⌘W closes the window and leaves Caronte running.** Choose **Keep Running** if prompted. Use **⇧⌘W** to end the focused pane or **⌘Q** to quit Caronte.
 
 ## Start work from the drawer
 

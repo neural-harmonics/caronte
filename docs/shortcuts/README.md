@@ -10,6 +10,7 @@
 | ⇧⌘K | Open an SSH shell |
 | ⌘, | Open Settings |
 | ⇧⌘[ / ⇧⌘] | Previous or next drawer tab |
+| ⌘W | Close the current window and leave Caronte running |
 | ⌘Q | Quit Caronte and choose what happens to running sessions |
 
 To summon the drawer from other apps, open **Settings → Application → Shortcuts**. Click **Record shortcut…** beside **Show/Hide Drawer**. Press a modifier with a letter or use a function key. Press **Esc** to cancel, or **Clear** to remove the binding. If the combination is unavailable, choose another one. The menu bar icon also toggles the drawer.
@@ -21,13 +22,13 @@ To summon the drawer from other apps, open **Settings → Application → Shortc
 | ⌘D | Split right |
 | ⇧⌘D | Split down |
 | ⌥⌘ with ←, →, ↑ or ↓ | Focus the pane in that direction |
-| ⌘W or ⇧⌘W | Close the focused pane and end its shell |
+| ⇧⌘W | Close the focused pane and end its shell |
 | ⌘I | Show or hide Terminal Agent |
 | ⌘= or ⇧⌘+ | Increase the pane’s font size |
 | ⌘− | Decrease the pane’s font size |
 | ⌘0 | Reset the pane’s zoom |
 
-**To keep all shells running, click the window close button.** Right-click in a split to maximize or restore it, choose a profile or edit the saved terminal.
+When closing a detached window, choose **Keep Running** if prompted to preserve its shells. Right-click in a split to maximize or restore it, choose a profile or edit the saved terminal.
 
 ## Search and text
 

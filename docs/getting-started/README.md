@@ -23,7 +23,7 @@ The first prints your directory. The second prints the shell’s process ID. Kee
 
 1. Press **⌘D** to open a second pane on the right. Run `echo $$` there. Each pane has a different shell.
 2. Click **Detach** at the right of the terminal toolbar. Both panes move into one window.
-3. Close the **window** using its top bar. Avoid **⌘W** in this exercise because it closes a pane.
+3. Close the **window** using its top bar or **⌘W**. Choose **Keep Running** if prompted.
 4. Choose **Open** on the saved row. Run `echo $$` again in the first pane. The original number should match while that shell is alive.
 
 To finish, type `exit` in each pane. The saved row remains. **Start** runs it in the background and **Open** shows it. After the last shell exits, the terminal starts with one pane.

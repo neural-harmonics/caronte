@@ -276,12 +276,15 @@ private struct WindowSetup: NSViewRepresentable {
             guard let window, event.window === window, window.attachedSheet == nil,
                 NSApp.modalWindow == nil else { return false }
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            if event.charactersIgnoringModifiers?.lowercased() == "w",
-                modifiers == .command || modifiers == [.command, .shift] {
-                if !event.isARepeat { closePane?() }
-                return true
+            guard event.charactersIgnoringModifiers?.lowercased() == "w",
+                modifiers == .command || modifiers == [.command, .shift] else { return false }
+            guard !event.isARepeat else { return true }
+            if modifiers == .command {
+                window.performClose(nil)
+            } else {
+                closePane?()
             }
-            return false
+            return true
         }
 
         private func handle(_ event: NSEvent) -> Bool {
