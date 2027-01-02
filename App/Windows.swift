@@ -8,6 +8,11 @@ import TerminalKit
 @MainActor final class CaronteDelegate: NSObject, NSApplicationDelegate {
     weak var workspace: Workspace?
 
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        // Hiding the single SwiftUI drawer can leave no visible windows while shells are running.
+        false
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let workspace else { return .terminateNow }
         if let editor = workspace.editorWindow {

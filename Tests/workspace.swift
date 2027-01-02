@@ -104,6 +104,13 @@ import TerminalKit
     }
     let a = workspace.active!
     wait("provider-free shell") { a.hasControl && a.promptReady }
+    func sendCloseKey(to target: NSWindow, shift: Bool = false) {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: shift ? [.command, .shift] : .command,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber, context: nil,
+            characters: "w", charactersIgnoringModifiers: "w", isARepeat: false, keyCode: UInt16(kVK_ANSI_W))!
+        precondition(event.window === target && target.performKeyEquivalent(with: event), "Close key not handled")
+    }
     func checkFocus(_ detached: NSWindow) {
         wait("detached keyboard focus") { detached.isKeyWindow }
         precondition(detached.level.rawValue > window.level.rawValue)
@@ -611,7 +618,12 @@ import TerminalKit
             precondition(a.hasControl && workspace.terminalWindow === floating)
             UserDefaults.standard.removeObject(forKey:SessionCloseChoice.key)
         }
-        click("xmark", in: floating)
+        if cycle == 2 {
+            precondition(floating.makeFirstResponder(a.view))
+            sendCloseKey(to: floating)
+        } else {
+            click("xmark", in: floating)
+        }
         if cycle == 0 {
             wait("remember running shells") { floating.attachedSheet != nil }
             let sheet = floating.attachedSheet!
@@ -934,6 +946,7 @@ import TerminalKit
         "Copy", "Paste", "Select All", "Find…", "-", "Explain Screen", "Terminal Agent", "-",
         "Split Pane", "Maximize Pane", "-", "Profile", "Terminal Settings…", "-", "Close Pane"])
     precondition(actions.item(withTitle: "Close Pane")?.keyEquivalent == "w")
+    precondition(actions.item(withTitle: "Close Pane")?.keyEquivalentModifierMask == [.command, .shift])
     precondition(actions.item(withTitle: "Copy")?.isEnabled == false)
     chooseMenu(actions, "Terminal Agent")
     precondition(a.showAgent && !b.showAgent)
@@ -996,23 +1009,18 @@ import TerminalKit
     }
     print("PASS right-click on sibling, pane-specific agent, Find, profile, settings, maximize and restore")
 
-    func closeKey(_ id: UUID, shift: Bool) {
+    func closePaneKey(_ id: UUID) {
         workspace.focusPane(id)
         let view = workspace.runtimes[id]!.view!
         precondition(window.makeFirstResponder(view))
-        let flags: NSEvent.ModifierFlags = shift ? [.command, .shift] : .command
-        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
-            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-            characters: "w", charactersIgnoringModifiers: "w", isARepeat: false, keyCode: UInt16(kVK_ANSI_W))!
-        precondition(event.window === window)
-        precondition(window.performKeyEquivalent(with: event), "Close key equivalent not handled")
+        sendCloseKey(to: window, shift: true)
         precondition(workspace.issue == nil, workspace.issue ?? "")
         if let request = workspace.confirm {
             precondition(request.shell.id == id)
             workspace.confirm = nil
             workspace.execute(request)
         }
-        wait("Close Pane key, shift=\(shift)") { workspace.runtimes[id] == nil }
+        wait("Close Pane key") { workspace.runtimes[id] == nil }
     }
     chooseMenu(menu(second).item(withTitle: "Split Pane")!.submenu!, "Split Down")
     let third = workspace.saved.layout.focus
@@ -1025,11 +1033,23 @@ import TerminalKit
     precondition(workspace.quitTargets.count == 4 && Workspace().saved.layout == workspace.saved.layout)
     try workspace.open(.init("terminal", first))
     precondition(workspace.saved.layout.focus == fourth)
-    closeKey(fourth, shift: false)
+    let arrangement = workspace.saved.layout
+    let records = workspace.quitTargets.map(\.terminalRecord)
+    precondition(window.makeFirstResponder(workspace.runtimes[fourth]!.view))
+    sendCloseKey(to: window)
+    wait("Command-W closes the drawer window") { !window.isVisible }
+    precondition(workspace.confirm == nil && workspace.saved.layout == arrangement)
+    workspace.controller.show()
+    wait("reopened drawer with all shells") {
+        window.isVisible && arrangement.tree.terminals.allSatisfy { workspace.runtimes[$0]?.link.hasControl == true }
+    }
+    precondition(workspace.quitTargets.map(\.terminalRecord) == records)
+    print("PASS Command-W closes drawer and detached windows without ending shells")
+    closePaneKey(fourth)
     precondition(workspace.saved.layout.focus == first && a.hasControl)
-    closeKey(third, shift: true)
+    closePaneKey(third)
     precondition(workspace.saved.layout.focus == second && b.hasControl)
-    print("PASS four panes in one row, both close shortcuts and nearest surviving sibling")
+    print("PASS four panes in one row, Shift-Command-W and nearest surviving sibling")
 
     func captureAgent(_ links: [ShellConnection], to url: URL) throws {
         for link in links { try link.view?.setUseMetal(false) }
@@ -1691,6 +1711,7 @@ import TerminalKit
     defer { unlink(stale.socket + ".lock") }
     precondition(closed.sessionRecord == nil && closed.terminalRecord == stale && original.quitTargets.isEmpty)
     delegate.workspace = original
+    precondition(!delegate.applicationShouldTerminateAfterLastWindowClosed(NSApp))
     precondition(delegate.applicationShouldTerminate(NSApp) == .terminateNow)
     print("PASS already closed sessions with missing or refused sockets quit silently")
 

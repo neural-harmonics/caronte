@@ -365,7 +365,7 @@ extension Workspace {
         command("Manage Profiles…", in: profiles) { self.showSettings(providers, page: .profiles) }
         command("Terminal Settings…") { self.editOwner(of: id) }
         menu.addItem(.separator())
-        command("Close Pane", key: "w") { self.closePane(id) }
+        command("Close Pane", key: "w", shift: true) { self.closePane(id) }
         return menu
     }
 }
